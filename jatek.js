@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),canvas=$('screen'),ctx=canvas.getContext
 action=$('action'),dialog=$('dialog'),title=$('title'),pad=$('pad'),knob=$('knob'),pedal=$('pedal');
 let W,H,dpr,world,home,fig,cycle,stage='load',paused=false,time=0,t=0,x=startX,y=startY,dist=0,dir=0,hold=false,stick=null,joy=[0,0],keys=new Set(),audio,mute=false,hearts=[],lastTick=0;
 const icon=(path)=>'<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
-function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+function resize(){loop.redraw=true;W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',resize);resize()
 function refreshSound(){$('sound').innerHTML=icon('M2 9H6L12 4V20L6 15H2Z '+(mute?'M15 8L17 7L19 10L21 7L23 8L20 12L23 16L21 17L19 14L17 17L15 16L18 12Z':'M15 8Q20 12 15 16L14 14Q17 12 14 10ZM18 4Q27 12 18 20L17 18Q24 12 17 6Z'));$('sound').ariaLabel=mute?'Hang bekapcsolása':'Némítás'}
 refreshSound()
@@ -44,7 +44,7 @@ $('full').onclick=()=>{
 $('fullTip').onclick=()=>{$('fullTip').hidden=true};
 const show=(id,b)=>$(id).hidden=!b;
 function release(){joy=[0,0];stick=null;hold=false;keys.clear();knob.style.transform='';pedal.classList.remove('held')}
-function pause(on){if(['load','intro','done'].includes(stage)||expired)return;$('guide').textContent=stage==='ride'?'A bicaj magától megy. A nyíl akadály előtt sávot vált, a sarkoknál kanyarodik. Ha nem nyomsz semmit, a sárga úton megy haza. A mellékutcákban több az akadály, de szívet (+1 élet) és órát (+3 mp) lehet szedni, a kis térkép mutatja őket. Fék: szóköz vagy a Fék gomb, a cica után magától továbbindul. Időfutamban a három csillag: hazaérsz időben, megmarad mindhárom szíved, és felszedsz legalább két kincset!':stage==='chase'?'Sétálj a karral, a nyilakkal vagy koppintással. Kerülj a mozgó körbe Szofi mögött, de ne menj túl közel hozzá, mert elugrik! Amikor a kör zöldre vált, gyorsan nyomd meg a Terelés gombot vagy az E-t! A virsli egy pillanatra megállítja Szofit, de kevés van belőle.':'A sárga gombbal vagy a szóközzel folytathatod.';paused=on;music.quiet(on);show('pauseBox',on);release()}
+function pause(on){if(['load','intro','done'].includes(stage)||expired)return;$('guide').textContent=stage==='ride'?'A bicaj magától megy. A nyíl akadály előtt sávot vált, a sarkoknál kanyarodik. Ha nem nyomsz semmit, a sárga úton megy haza. A mellékutcákban több az akadály, de szívet (+1 élet) és órát (+3 mp) lehet szedni, a kis térkép mutatja őket. Fék: szóköz vagy a Fék gomb, a cica után magától továbbindul. Időfutamban a három csillag: hazaérsz időben, megmarad mindhárom szíved, és felszedsz legalább két kincset!':stage==='chase'?'Sétálj a karral, a nyilakkal vagy koppintással. Állj Szofi mögé a mozgó körbe, de ne menj túl közel hozzá, mert elszalad! Amikor a kör zöldre vált, gyorsan nyomd meg a Terelés gombot vagy az E-t, és Szofi a kapu felé indul! A virsli egy pillanatra megállítja Szofit, de kevés van belőle.':'A sárga gombbal vagy a szóközzel folytathatod.';paused=on;music.quiet(on);show('pauseBox',on);release()}
 $('pause').onclick=()=>{pop();pause(true)};$('resume').onclick=()=>{pop();pause(false)};$('restart').onclick=()=>{pop();pause(false);go('intro')};
 addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden){pause(true);audio?.suspend()}else audio?.resume()})
 
@@ -63,7 +63,7 @@ function go(next){
  show('lives',ride);show('lanes',ride);show('pad',chase);show('score',ride);show('easy',intro);show('timeout',false);expired=false;
  pedal.classList.remove('braking','alarm');$('task').classList.remove('hit');action.style.background='';
  music.song(ride?'bringa':chase||['enter','gate','escape'].includes(next)?'fogocska':'haza');music.rush(next==='gate'?1.3:1);music.quiet(false);show('call',chase);call.disabled=false;pedal.disabled=false;pedal.textContent=ride?'Tekerés':'Virsli 🌭';
- show('petHand',next==='hello');show('action',!moving&&!['arrival','hello','enter','escape','closing'].includes(next));
+ show('petHand',next==='hello');show('gateLock',next==='gate');show('action',!moving&&!['arrival','hello','gate','enter','escape','closing'].includes(next));
  $('bottom').classList.toggle('talking',!intro&&!moving);$('task').classList.toggle('danger',next==='gate');
  show('dialog',!intro&&!moving);dialog.classList.toggle('results',finish);
  const lines={
@@ -72,7 +72,7 @@ function go(next){
  hello:['A kapu előtt','Na gyere ide, te szökevény!','Megsimogatom'],
  pet:['Szofi','Vau! Vau!','Na, befelé!'],
  enter:['','Szofi beszalad.'],
- gate:['A kiskapu','Gyorsan, mielőtt megint meglóg!','Becsukom a kaput'],
+ gate:['A kiskapu','Gyorsan, mielőtt megint meglóg!',''],
  escape:['Hoppá!','Már megint meglógott!'],
  closing:['','Katt!'],
  talk:['Az udvaron','Kapu zárva. Szofi nagyon ártatlanul néz.','Tovább'],
@@ -93,7 +93,7 @@ function go(next){
  }
  if(chase){
   lady={x:650,y:930,face:1};dog={x:946,y:998,face:1,sniff:0,run:0,dx:0,dy:0,flee:0,calm:0};ready=false;readyT=0;herded=0;freeze=0;whistle=0;lastTurn=0;targetDog();
-  walkTo=null;lure=false;called=0;message('Kerülj a sárga körbe! Amikor zöld, gyorsan nyomd meg a Terelést!',4);chaseHud()
+  walkTo=null;lure=false;called=0;message('Állj Szofi mögé a körbe! Ha zöld, tereld a kapu felé!',4);chaseHud()
  }
  if(next==='pet'||finish){tune(523,659,784,1047);for(let i=0;i<14;i++)hearts.push([Math.random()*180-90,Math.random()*1.7])}
  if(next==='gate'){gateLimit=tuned('gate','easyGate')+Math.min(escapes,3)*.4;gateHud()}
@@ -113,7 +113,7 @@ function interact(){
  const next={intro:'ride',arrival:'hello',hello:'pet',pet:'chase',gate:'closing',talk:'bye',bye:'done',done:'ride'}[stage];
  if(next){pop();go(next)}
 }
-action.onclick=interact;$('petHand').onclick=interact;
+action.onclick=interact;$('petHand').onclick=$('gateLock').onclick=interact;
 call.onclick=callDog;
 pedal.onclick=()=>stage==='chase'?sausage():toggleRide();
 $('easy').onclick=()=>{wake();pop();timed=false;go('ride')};
@@ -170,7 +170,6 @@ function meter(name,hint,f){
 function gateHud(){
  const left=gateLimit-t;
  meter('Kiskapu','Gyorsan, csukd be!',left/gateLimit);
- const p=clamp(left/gateLimit*100,0,100);action.style.background='linear-gradient(90deg,'+(p<38?'#ff8d62':'#ffcf53')+' '+p+'%,#b98a4a '+p+'%)'
 }
 function update(dt){
  if(expired)return;time+=dt;t+=dt;
@@ -545,7 +544,7 @@ function targetDog(){
 }
 function callDog(){
  if(stage!=='chase'||paused||dog.run>0||dog.flee>0||whistle>0)return;
- if(!ready){if(freeze>0)message('Előbb kerülj a körbe!',1.2);else spook('Rossz helyről szóltál, elugrott!',true);return}
+ if(!ready){if(freeze>0)message('Előbb állj be a körbe!',1.2);else spook('Nem a körben álltál, elszaladt!',true);return}
  herded++;freeze=0;dog.sniff=0;lastTurn=t;dog.run=1;dog.from=[dog.x,dog.y];
  dog.to=herdTo[herded===HERDS?4:herded-1];readyT=0;
  whistle=.55;walkTo=null;ready=false;tune(587,784,880);
@@ -557,13 +556,13 @@ function sausage(){
  snacks--;freeze=tuning.freeze;tune(784,659);message('Szofi megállt. Gyorsan mögé!',1.8)
 }
 function chaseHud(){
- meter('Terelés  '+herded+' / '+HERDS,ready?'Most! Szólj Szofinak!':dog.run>0?'Fut a kapu felé!':freeze>0?'Megállt a virsliért!':'Kerülj Szofi mögé!',herded/HERDS);
+ meter('Terelés  '+herded+' / '+HERDS,ready?'Most tereld!':dog.run>0?'Fut a kapu felé!':freeze>0?'Megállt a virsliért!':'Állj Szofi mögé!',herded/HERDS);
  call.disabled=dog.run>0||whistle>0;call.textContent=ready?'Terelés!':'Terelés';call.classList.toggle('ready',ready);
  pedal.textContent=freeze>0?'Virsli · '+Math.ceil(freeze)+' mp':snacks?'Virsli × '+snacks:'Nincs több virsli';
  pedal.disabled=snacks===0||freeze>0||dog.run>0;
  help.classList.toggle('urgent',false);
- help.textContent=ready?'Jó helyen vagy! Nyomd meg a Terelést!':time<until?notice:
- 'Kerüld meg Szofit, és terelj, amikor a kör zöldre vált!'
+ help.textContent=ready?'Most! Nyomd meg a Terelést!':time<until?notice:
+ 'Állj Szofi mögé a körbe! Ha zöld, nyomd meg a Terelést!'
 }
 
 function chaseUpdate(dt){
@@ -607,8 +606,8 @@ function chaseUpdate(dt){
  lure=freeze>0;called=0;d.calm-=dt;targetDog();
  readyT=ready?readyT+dt:0;
  if(d.run<=0&&d.flee<=0&&!freeze){
-  if(readyT>tuned('window','easyWindow'))spook('Későn szóltál, Szofi elugrott!',true);
-  else if(!ready&&d.calm<=0&&Math.hypot(p.x-d.x,(p.y-d.y)*1.5)<105)spook('Túl közel mentél, elugrott!')
+  if(readyT>tuned('window','easyWindow'))spook('Lassú voltál, elszaladt!',true);
+  else if(!ready&&d.calm<=0&&Math.hypot(p.x-d.x,(p.y-d.y)*1.5)<105)spook('Túl közel mentél, elszaladt!')
  }
  chaseHud()
 }
@@ -865,6 +864,7 @@ function placeBubble(left,top,z){
  const px=left+822*z,py=top+684*z,hand=$('petHand');
  let limit=Infinity;
  if(stage==='hello'){hand.style.left=px+'px';hand.style.top=py+'px';limit=py-hand.offsetHeight-8}
+ if(stage==='gate'){const lock=$('gateLock');lock.style.left=left+812*z+'px';lock.style.top=top+742*z+'px'}
  if(bubble)drawBubble(left+bubble.x*z,top+bubble.y*z-14,w=>{
   const raised=bubble.avoid&&left+bubble.x*z-w*.24<left+bubble.avoid[0]*z?top+bubble.avoid[1]*z-14:Infinity;
   return Math.min(raised,left+bubble.x*z+w*.38>px-40?limit:Infinity)
@@ -951,7 +951,8 @@ function homeScene(){
 }
 function loop(ms){
  let dt=Math.min(.05,(ms-(loop.last||ms))*.001);loop.last=ms;
- if(!paused){update(dt);ctx.clearRect(0,0,W,H);if(stage==='ride')roadScene();else if(stage==='chase')chaseScene();else homeScene()}
+ if(!paused)update(dt);
+ if(!paused||loop.redraw){loop.redraw=false;ctx.clearRect(0,0,W,H);if(stage==='ride')roadScene();else if(stage==='chase')chaseScene();else homeScene()}
  requestAnimationFrame(loop)
 }
 Promise.all(['otthon','szereplok','kerekpar','utcak'].map(src=>new Promise((resolve,reject)=>{let i=new Image;i.onload=()=>resolve(i);i.onerror=reject;i.src=src+'.png'}))).then(([a,b,c,d])=>{
