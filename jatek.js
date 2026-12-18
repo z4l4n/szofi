@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('screen'),ctx=canvas.getContext('2d'),
 action=$('action'),dialog=$('dialog'),title=$('title'),pad=$('pad'),knob=$('knob'),pedal=$('pedal');
-let W,H,dpr,world,home,fig,cycle,stage='load',paused=false,time=0,t=0,x=startX,y=startY,dist=0,dir=0,hold=false,stick=null,joy=[0,0],keys=new Set(),audio,mute=false,hearts=[],lastTick=0;
+let W,H,dpr,world,home,fig,mom,cycle,stage='load',paused=false,time=0,t=0,x=startX,y=startY,dist=0,dir=0,hold=false,stick=null,joy=[0,0],keys=new Set(),audio,mute=false,lastTick=0;
 const icon=(path)=>'<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
 function resize(){loop.redraw=true;W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',resize);resize()
@@ -55,7 +55,7 @@ function message(text,duration=2.3){notice=text;until=time+duration}
 function clockLabel(){let n=Math.floor(elapsed);return Math.floor(n/60)+' p '+String(n%60).padStart(2,'0')+' mp'}
 function go(next){
  if(next==='intro'||next==='ride')adapt();
- release();stage=next;t=0;hearts=[];until=0;
+ release();stage=next;t=0;page=0;until=0;
  const intro=next==='intro',ride=next==='ride',finish=next==='done',chase=next==='chase',moving=chase||ride;
  show('full',isPhone()&&!navigator.standalone);show('fullTip',false);
  show('title',intro);show('task',moving||next==='gate');show('pause',!intro&&!finish);
@@ -63,9 +63,9 @@ function go(next){
  show('lives',ride);show('lanes',ride);show('pad',chase);show('score',ride);show('easy',intro);show('timeout',false);expired=false;
  pedal.classList.remove('braking','alarm');$('task').classList.remove('hit');action.style.background='';
  music.song(ride?'bringa':chase||['enter','gate','escape'].includes(next)?'fogocska':'haza');music.rush(next==='gate'?1.3:1);music.quiet(false);show('call',chase);call.disabled=false;pedal.disabled=false;pedal.textContent=ride?'Tekerés':'Virsli 🌭';
- show('petHand',next==='hello');show('gateLock',next==='gate');show('order',chase||next==='gate');$('order').style.cssText='';if(next==='gate')order('Csukd be a kaput!',true);show('action',!moving&&!['arrival','hello','gate','enter','escape','closing'].includes(next));
+ show('petHand',next==='hello');show('gateLock',next==='gate');show('order',chase||next==='gate');$('order').style.cssText='';if(next==='gate')order('Csukd be a kaput!',true);show('action',!moving&&!['arrival','hello','gate','enter','escape','closing'].includes(next)&&!story[next]);
  $('bottom').classList.toggle('talking',!intro&&!moving);$('task').classList.toggle('danger',next==='gate');
- show('dialog',!intro&&!moving&&!['gate','closing'].includes(next));dialog.classList.toggle('results',finish);
+ show('dialog',!intro&&!moving&&!['gate','closing'].includes(next)&&!story[next]);if(story[next])show('shade',false);dialog.classList.toggle('results',finish);
  const lines={
  intro:['','','Időfutam · '+LIMIT+' mp'],
  arrival:['','Szofi?! Hát te meg mit keresel itt kint?'],
@@ -75,7 +75,6 @@ function go(next){
  gate:['A kiskapu','Gyorsan, mielőtt megint meglóg!',''],
  escape:['Hoppá!','Már megint meglógott!'],
  closing:['','Katt!'],
- talk:['Az udvaron','Kapu zárva. Szofi nagyon ártatlanul néz.','Tovább'],
  bye:['','Holnap veszek egy lakatot.','Azért jó kutya!'],
  done:['Hazaértetek!','Szofi bent, a kapu zárva, a kenyér egyben.','Újra játszom']
  };
@@ -85,7 +84,7 @@ function go(next){
   else dialog.innerHTML=(speaker?'<small>'+speaker+'</small>':'')+text;action.textContent=label||''}
  if(intro)storyTold=false;
  if(ride){
-  if(!storyTold){bubble=bubbles.ride;dialog.classList.add('bubble');fillBubble('Kenyér megvan, irány haza! Szofi biztos már az ajtóban ül.')}
+  if(!storyTold){bubble=bubbles.ride;dialog.classList.add('bubble');fillBubble('Gyorsan, mielőtt kihűl a leves!')}
   x=startX;y=startY;dir=1;elapsed=dist=escapes=saves=slow=autoWait=0;
   raceTime=0;started=false;streak=record=mistakes=0;lives=3;hitT=safe=0;snacks=timed?1:2;cars=[];nextCar=1.1;hold=false;lane=offset=0;vertical=false;lookX=lookY=0;bikeX=x;bikeY=y;
   leg={a:'bolt',b:'sz',s:0};turn=grip=null;events=hazards();treats=placeTreats();nav=navigate(leg,turn);warning=null;
@@ -95,10 +94,12 @@ function go(next){
   lady={x:650,y:930,face:1};dog={x:946,y:998,face:1,sniff:0,run:0,dx:0,dy:0,flee:0,calm:0};ready=false;readyT=0;herded=0;freeze=0;whistle=0;lastTurn=0;chaseCam=null;targetDog();
   walkTo=null;lure=false;called=0;chaseHud()
  }
- if(next==='pet'||finish){tune(523,659,784,1047);for(let i=0;i<14;i++)hearts.push([Math.random()*180-90,Math.random()*1.7])}
+ if(next==='pet'||finish){tune(523,659,784,1047);}
  if(next==='gate'){gateLimit=tuned('gate','easyGate')+Math.min(escapes,3)*.4;gateHud()}
  if(next==='closing')latchSound();
- if(next==='talk')tune(660,880);
+ if(next==='talk')tune(330,262);
+ if(next==='later')tune(523,494,440,392,349);
+ if(next==='shop')tune(523,659,784,1047,1319);
  if(next==='arrival')music.song(null);
  if(next==='escape'){escapes++;tune(440,349,294)}
  if(finish){
@@ -110,13 +111,14 @@ function go(next){
 function interact(){
  wake();if(paused||expired)return;if(stage==='intro')timed=true;
  if(stage==='arrival'&&t<NOTICE+1.2)return;
- const next={intro:'ride',arrival:'hello',hello:'pet',pet:'chase',gate:'closing',talk:'bye',bye:'done',done:'ride'}[stage];
+ if(storyTap())return;
+ const next={intro:'mom',mom:'later',later:'shop',shop:'ride',arrival:'hello',hello:'pet',pet:'chase',gate:'closing',talk:'bye',bye:'done',done:'ride'}[stage];
  if(next){pop();go(next)}
 }
 action.onclick=interact;$('petHand').onclick=$('gateLock').onclick=interact;
 call.onclick=callDog;
 pedal.onclick=()=>stage==='chase'?sausage():toggleRide();
-$('easy').onclick=()=>{wake();pop();timed=false;go('ride')};
+$('easy').onclick=()=>{wake();pop();timed=false;go('mom')};
 $('retry').onclick=()=>{pop();go('ride')};
 $('practice').onclick=()=>{pop();if(lives===0){if(!timed){go('intro');return}timed=false;go('ride');return}timed=false;expired=false;music.quiet(false);show('timeout',false);hold=true;rideHud()};
 for(let d=0;d<4;d++)$('d'+d).onpointerdown=e=>{e.preventDefault();wake();press(d,e.pointerId)};
@@ -141,7 +143,7 @@ function touchWalk(e){
  else walkTo=[clamp(u,211,1379),clamp(v,767,1200)]
 }
 bindHold(canvas,touchWalk,touchWalk,()=>{});
-canvas.addEventListener('click',e=>{if(['arrival','hello','pet','gate','talk','bye'].includes(stage)&&t>.38&&Math.abs(e.clientX-W*.52)<Math.min(W*.32,240)&&Math.abs(e.clientY-H*.53)<H*.29)interact()});
+canvas.addEventListener('click',e=>{if(story[stage]){if(t>.15)interact();return}if(['arrival','hello','pet','gate','talk','bye'].includes(stage)&&t>.38&&Math.abs(e.clientX-W*.52)<Math.min(W*.32,240)&&Math.abs(e.clientY-H*.53)<H*.29)interact()});
 addEventListener('keydown',e=>{
  if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat)pause(!paused);return}
  if(paused)return;
@@ -174,7 +176,7 @@ function gateHud(){
 }
 function update(dt){
  if(expired)return;time+=dt;t+=dt;
- if(!['intro','load','done','closing','talk','bye'].includes(stage))elapsed+=dt;
+ if(!['intro','load','done','closing','talk','bye','mom','later','shop'].includes(stage))elapsed+=dt;
  if(stage==='ride')rideUpdate(dt);
  else if(stage==='chase')chaseUpdate(dt);
  else if(stage==='arrival'){
@@ -189,6 +191,7 @@ function update(dt){
   if(t>gateLimit)go('escape');else gateHud()
  }
  else if(stage==='escape'&&t>1.45)go('chase');
+ else if(stage==='later'&&t>CARD)go('shop');
  else if(stage==='closing'&&t>CUT)go('talk')
 }
 
@@ -706,7 +709,6 @@ function chaseScene(){
  const setter=()=>{
   const sit=lure;
   actor(sit?8:6,dog.x,dog.y-(dog.walk?12*Math.abs(Math.sin(t*15)):0),sit?165:142+4*Math.sin(t*8),dog.face>0);
-  if(lure||ready)heart(dog.x,dog.y-183,32);
  };
  if(dog.y>lady.y){woman();setter()}else{setter();woman()}
  ctx.restore();
@@ -851,7 +853,6 @@ function roadScene(){
  drawTurns();
  for(let c of [...cars].sort((a,b)=>a.y-b.y))if(Math.abs(c.x-x)*z<W&&Math.abs(c.y-y)*z<H)renderEvent(c);
  actor(6,homeX+52+Math.sin(time*2)*23,homeY+18,51+Math.sin(time*6)*2,Math.cos(time*2)>0);
- if(nav.left<430)heart(homeX+45,homeY-58,16);
  const goal=along(nav.route,109),angle=Math.atan2(goal[1]-y,goal[0]-x);
  if(!warning&&!turnOptions().length)arrow(x+Math.cos(angle)*71,y+Math.sin(angle)*71-9,angle);
  if(hold||lane){
@@ -967,7 +968,7 @@ function homeScene(){
  ctx.save();ctx.translate(left,offsetY);ctx.scale(z,z);ctx.drawImage(home,0,0);
  const bob=Math.sin(time*4)*3;
  if(intro){
-  bike(605,898,322,1,0);actor(6,990,875,193+bob);heart(976,644+bob,43);
+  bike(605,898,322,1,0);actor(6,990,875,193+bob);
  }else{
   const open=['arrival','hello','pet','enter','gate','escape'].includes(stage),inside=!open||stage==='gate';
   actor(5,404,824,202);
@@ -989,7 +990,6 @@ function homeScene(){
    const f=Math.min(1,(t-NOTICE)/.22);
    ctx.save();ctx.translate(625,556);ctx.scale(f*(1+.45*Math.sin(f*Math.PI))*2.5,f*(1+.45*Math.sin(f*Math.PI))*2.5);alertSign(0,0,'!');ctx.restore()
   }
-  for(let [d,delay] of hearts){let f=(t-delay)%2.4;if(f>0){ctx.globalAlpha=1-f/2.4;heart(808+d+10*Math.sin(f*3),(done?372:646)-f*112,27+f*6)}}ctx.globalAlpha=1;
  }
  if(!intro&&(['gate','closing','talk','bye','done'].includes(stage)||stage==='enter'&&t>1.61)){
   ctx.drawImage(home,658,578,89,158,658,578,89,158);
@@ -1115,12 +1115,75 @@ function gateClose(swing,drop){
  // A bal szárny fogadóvasa takarja a nyelv végét.
  r(462,264,25,42,ink);r(465,267,19,36,'#8a5335');r(465,267,6,36,'#b87850')
 }
+// Párbeszédes képek kézikonzolos stílusban: nagy szereplők, alul keretes szövegdoboz.
+let page=0;
+const CARD=2.5,LETTERS=42;
+const story={
+ mom:[['mama','Zalán! Elfogyott a kenyér.'],['mama','Ugorj el a boltba, de siess, mert kihűl a leves.'],['Zalán','Miért mindig én?'],['mama','Mert Szofi nem tud biciklizni.']],
+ later:[],
+ shop:[['','Zalán szerzett egy KENYERET!'],['Zalán','Megvan a kenyér. Irány haza!']],
+ talk:[['mama','SZOFI! Már megint csavarogtál?!'],['mama','Ne nézz így rám. A szalámit is ezzel a fejjel loptad el.'],['Szofi','Vau.'],['mama','Nekem ne feleselj!']]
+};
+const storyLine=()=>story[stage]&&story[stage][page];
+// Igaz, ha a koppintás még a mostani jelenetben marad.
+function storyTap(){
+ const line=storyLine();if(!line)return false;
+ if(t*LETTERS<line[1].length){t=99;return true}
+ if(page+1>=story[stage].length)return false;
+ page++;t=0;play(880,.06,0,.05);return true
+}
+function storyScene(){
+ if(stage==='later'){laterCard();return}
+ const line=storyLine(),[name,text]=line,scold=stage==='talk',shop=stage==='shop',u=Math.min(W/390,H/700,1.7),boxH=Math.max(H<500?88:112,126*u),pad=14*u;
+ const size=Math.min((H-boxH-(H<500?58:120))*.93,W*(W>H?.42:.98)),floor=name?Math.min(H-34*u,H*.5+(size+boxH)/2+30*u):H-boxH-pad*2,typed=Math.floor(t*LETTERS),busy=typed<text.length,colors=scold?['#ffb15c','#f58a4b','#ffd08a']:shop?['#6fd3e8','#48b4d8','#a6ecf4']:['#a8e08a','#7cc770','#d8f5b2'];
+ // Csíkos, mozgó háttér és két talapzat.
+ ctx.fillStyle=colors[0];ctx.fillRect(0,0,W,H);ctx.fillStyle=colors[1];
+ for(let x0=-H-90+(time*26)%90;x0<W;x0+=90){ctx.beginPath();ctx.moveTo(x0,H);ctx.lineTo(x0+H,0);ctx.lineTo(x0+H+42,0);ctx.lineTo(x0+42,H);ctx.fill()}
+ const stand=(a,b,w)=>{ctx.fillStyle='#2a234055';ctx.beginPath();ctx.ellipse(a,b+7*u,w,w*.2,0,0,7);ctx.fill();ctx.fillStyle=colors[2];ctx.beginPath();ctx.ellipse(a,b,w,w*.19,0,0,7);ctx.fill();ctx.lineWidth=4*u;ctx.strokeStyle='#ffffffb0';ctx.stroke()};
+ const gap=Math.min(W*.25,size*.62),slide=page?1:1-(1-clamp(t/.45,0,1))**3,hop=who=>name===who&&busy?-Math.abs(Math.sin(t*15))*9*u:0;
+ ctx.imageSmoothingEnabled=false;
+ if(shop&&!page){
+  ctx.save();ctx.translate(W/2,floor*.52);ctx.fillStyle='#ffffff66';for(let i=0;i<14;i++){ctx.rotate(Math.PI/7);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W+H,-60);ctx.lineTo(W+H,60);ctx.fill()}
+  ctx.setTransform(dpr,0,0,dpr,0,0);const k=Math.min(W*.5,floor*.5)*(1+.04*Math.sin(time*5))*slide;ctx.drawImage(mom,1094,494,94,120,W/2-k*.39,floor*.52-k/2,k*.78,k);ctx.restore()
+ }else{
+  const shake=scold&&name==='mama'&&busy?Math.sin(t*60)*3*u:0,left=W/2-gap-(1-slide)*W,right=W/2+gap+(1-slide)*W;
+  if(!shop){stand(left,floor-12*u,size*.3);sprite(mom,cells[3],left+shake,floor-12*u+hop('mama'),size,false,false)}
+  const a=shop?W/2:right;stand(a,floor-12*u,size*.3);
+  if(scold)sprite(fig,cells[8],a,floor-12*u+hop('Szofi'),size*.62,false,false);else sprite(fig,cells[3],a,floor-12*u+hop('Zalán'),size,!shop,false);
+  if(scold&&name==='mama'){const q=(13+2*Math.sin(time*9))*u,ax=left-size*.24,ay=floor-size*.97;ctx.lineCap='round';ctx.lineWidth=6*u;ctx.strokeStyle='#d92f2f';for(let i=0;i<4;i++){ctx.save();ctx.translate(ax,ay);ctx.rotate(i*Math.PI/2);ctx.beginPath();ctx.moveTo(q*.35,q*1.15);ctx.quadraticCurveTo(q*.35,q*.35,q*1.15,q*.35);ctx.stroke();ctx.restore()}}
+ }
+ ctx.imageSmoothingEnabled=true;
+ // Szövegdoboz
+ // A doboz a fejek fölött van, a csücske a beszélő szájához mutat.
+ const dog=name==='Szofi',tall=dog?size*.62:size,side=dog||name==='Zalán'&&!shop?-1:1,spot=shop||!name?W/2:W/2+(name==='mama'?-gap:gap);
+ const mouthX=spot+side*tall*(dog?.43:.15),mouthY=floor-tall*(dog?.8:.75),bw=Math.min(W*(W>H?.46:.82),620),bx=clamp(spot-bw/2,pad,W-pad-bw),by=name?Math.max(8,floor-size*1.04-boxH-12*u):H-boxH-pad,box=(a,b,w,h,r,c)=>{ctx.beginPath();ctx.roundRect(a,b,w,h,r);ctx.fillStyle=c;ctx.fill()};
+ box(bx,by,bw,boxH,16,'#2a2340');box(bx+5,by+5,bw-10,boxH-10,12,'#d9534a');box(bx+10,by+10,bw-20,boxH-20,8,'#fffdf2');
+ if(name){
+  const p=clamp(mouthX+side*tall*.12,bx+44,bx+bw-44),low=by+boxH,tail=(w,up,short,c)=>{const tx=mouthX+(p-mouthX)*short,ty=mouthY-(mouthY-low)*short;ctx.beginPath();ctx.moveTo(p-w,low-up);ctx.quadraticCurveTo(p-w*.4,(low+ty)/2,tx,ty);ctx.quadraticCurveTo(p+w*.9,(low+ty)/2,p+w,low-up);ctx.closePath();ctx.fillStyle=c;ctx.fill()};
+  tail(21,4,0,'#2a2340');tail(15,8,.1,'#d9534a');tail(9,12,.22,'#fffdf2')
+ }
+ const font=Math.max(17,Math.min(19*u,27));ctx.textAlign='left';ctx.textBaseline='alphabetic';
+ ctx.font='800 '+font+'px system-ui';ctx.fillStyle='#2a2340';
+ let row='',rows=[];for(const word of text.split(' ')){const next=row?row+' '+word:word;if(row&&ctx.measureText(next).width>bw-50){rows.push(row);row=word}else row=next}rows.push(row);
+ let rest=typed;rows.forEach((r,i)=>{ctx.fillText(r.slice(0,Math.max(0,rest)),bx+25,by+font*1.95+i*font*1.4);rest-=r.length+1});
+ if(!busy){const y0=by+boxH-27+Math.sin(time*7)*3;ctx.fillStyle='#d9534a';ctx.beginPath();ctx.moveTo(bx+bw-42,y0-6);ctx.lineTo(bx+bw-24,y0-6);ctx.lineTo(bx+bw-33,y0+5);ctx.fill()}
+}
+// „5 perc múlva”: pörgő óra.
+function laterCard(){
+ const s=Math.min(W,H),r=s*.15,cy=H*.4;
+ ctx.fillStyle='#1d2b53';ctx.fillRect(0,0,W,H);
+ for(let i=9;i>0;i--){ctx.fillStyle=i%2?'#24366a':'#1d2b53';ctx.beginPath();ctx.arc(W/2,cy,Math.hypot(W,H)*(i/9+time*.05%.22),0,7);ctx.fill()}
+ ctx.beginPath();ctx.arc(W/2,cy,r,0,7);ctx.fillStyle='#fffdf2';ctx.fill();ctx.lineWidth=r*.14;ctx.strokeStyle='#ffd84a';ctx.stroke();
+ const hand=(a,l,w,c)=>{ctx.beginPath();ctx.moveTo(W/2,cy);ctx.lineTo(W/2+Math.sin(a)*l,cy-Math.cos(a)*l);ctx.lineWidth=w;ctx.lineCap='round';ctx.strokeStyle=c;ctx.stroke()},f=1-(1-clamp(t/1.7,0,1))**2;
+ hand(.6+f*.5,r*.48,r*.11,'#2a2340');hand(f*(Math.PI*4+Math.PI/6),r*.74,r*.08,'#d9534a');
+ const size=Math.min(W*.13,H*.15,84);ctx.font='italic 1000 '+size+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=size*.24;ctx.strokeStyle='#0c1330';ctx.strokeText('5 perc múlva…',W/2,cy+r+size*1.25);ctx.fillStyle='#ffe27a';ctx.fillText('5 perc múlva…',W/2,cy+r+size*1.25)
+}
 function loop(ms){
  let dt=Math.min(.05,(ms-(loop.last||ms))*.001);loop.last=ms;
  if(!paused)update(dt);
- if(!paused||loop.redraw){loop.redraw=false;ctx.clearRect(0,0,W,H);if(stage==='ride')roadScene();else if(stage==='chase')chaseScene();else homeScene()}
+ if(!paused||loop.redraw){loop.redraw=false;ctx.clearRect(0,0,W,H);if(stage==='ride')roadScene();else if(stage==='chase')chaseScene();else if(story[stage])storyScene();else homeScene()}
  requestAnimationFrame(loop)
 }
-Promise.all(['otthon','szereplok','kerekpar','utcak'].map(src=>new Promise((resolve,reject)=>{let i=new Image;i.onload=()=>resolve(i);i.onerror=reject;i.src=src+'.png'}))).then(([a,b,c,d])=>{
- home=a;fig=b;cycle=c;atlas=d;world=buildMap(d);action.disabled=false;go('intro');requestAnimationFrame(loop)
+Promise.all(['otthon','zalan','zalanbike','utcak','szereplok'].map(src=>new Promise((resolve,reject)=>{let i=new Image;i.onload=()=>resolve(i);i.onerror=reject;i.src=src+'.png'}))).then(([a,b,c,d,e])=>{
+ home=a;fig=b;mom=e;cycle=c;atlas=d;world=buildMap(d);action.disabled=false;go('intro');requestAnimationFrame(loop)
 }).catch(e=>{console.error(e);action.textContent='Betöltési hiba – frissítsd az oldalt'})
