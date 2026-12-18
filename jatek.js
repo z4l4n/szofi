@@ -44,7 +44,7 @@ $('full').onclick=()=>{
 $('fullTip').onclick=()=>{$('fullTip').hidden=true};
 const show=(id,b)=>$(id).hidden=!b;
 function release(){grip=null;joy=[0,0];stick=null;hold=false;keys.clear();knob.style.transform='';pedal.classList.remove('held')}
-function pause(on){if(['load','intro','done'].includes(stage)||expired)return;$('guide').textContent=stage==='ride'?'A bicaj magától megy. A nyíl akadály előtt sávot vált, a sarkoknál kanyarodik. Ha nem nyomsz semmit, a sárga úton megy haza. A mellékutcákban több az akadály, de szívet (+1 élet) és órát (+3 mp) lehet szedni, a kis térkép mutatja őket. Fék: szóköz vagy a Fék gomb, a cica után magától továbbindul. Időfutamban a három csillag: hazaérsz időben, megmarad mindhárom szíved, és felszedsz legalább két kincset!':stage==='chase'?'Sétálj a karral, a nyilakkal vagy koppintással. Állj Szofi mögé a mozgó körbe, de ne menj túl közel hozzá, mert elszalad! Amikor a kör zöldre vált, gyorsan nyomd meg a Terelés gombot vagy az E-t, és Szofi a kapu felé indul! A virsli egy pillanatra megállítja Szofit, de kevés van belőle.':'A sárga gombbal vagy a szóközzel folytathatod.';paused=on;music.quiet(on);show('pauseBox',on);release()}
+function pause(on){if(['load','intro','done'].includes(stage)||expired)return;$('guide').textContent=stage==='ride'?'A bicaj magától megy. Koppintásra oldalra húzódik. A sárga úton magától hazamegy, letérni a fehér nyílnál nyomva tartva tudsz. A mellékutcákban több az akadály, de szívet (+1 élet) és órát (+3 mp) lehet szedni, a kis térkép mutatja őket. Ha cica ül eléd, hiába kerülöd, fékezz (szóköz vagy a Fék gomb)! Továbbmegy, és te is magadtól elindulsz. Időfutamban a három csillag: hazaérsz időben, megmarad mindhárom szíved, és felszedsz legalább két kincset!':stage==='chase'?'Sétálj a karral, a nyilakkal vagy koppintással. Állj Szofi mögé a mozgó körbe, de ne menj túl közel hozzá, mert elszalad! Amikor a kör zöldre vált, gyorsan nyomd meg a Terelés gombot vagy az E-t, és Szofi a kapu felé indul! A virsli egy pillanatra megállítja Szofit, de kevés van belőle.':'A sárga gombbal vagy a szóközzel folytathatod.';paused=on;music.quiet(on);show('pauseBox',on);release()}
 $('pause').onclick=()=>{pop();pause(true)};$('resume').onclick=()=>{pop();pause(false)};$('restart').onclick=()=>{pop();pause(false);go('intro')};
 addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden){pause(true);audio?.suspend()}else audio?.resume()})
 
@@ -197,8 +197,8 @@ let storyTold=false;
 const NOTICE=1.15;
 // Telefonon fele annyit látni előre és ujjal lassabb a váltás, ezért külön tempót kap.
 const tunings={
- pc:{limit:23,speed:240,boost:5,easySpeed:179,space:205,easySpace:270,car:125,easyCar:90,gap:1.9,easyGap:3.4,herds:5,zone:92,easyZone:108,dog:320,easyDog:275,turn:1,easyTurn:.88,window:.7,easyWindow:1.2,trick:1.1,dash:.5,loses:true,gate:2.4,easyGate:3.6,freeze:1.9},
- phone:{limit:30,speed:180,boost:3,easySpeed:141,space:240,easySpace:330,car:92,easyCar:74,gap:3.4,easyGap:6,herds:4,zone:106,easyZone:128,dog:245,easyDog:175,turn:.78,easyTurn:.62,window:1.25,easyWindow:1.8,trick:2.3,dash:.25,loses:false,gate:3.3,easyGate:4.5,freeze:2.6}
+ pc:{limit:23,speed:240,boost:5,easySpeed:179,space:205,easySpace:270,car:125,easyCar:90,gap:1.9,easyGap:3.4,herds:4,zone:84,easyZone:98,dog:225,easyDog:165,turn:0.7,easyTurn:0.56,window:1.3,easyWindow:2.1,trick:2.3,dash:0.2,loses:false,gate:2.4,easyGate:3.6,freeze:1.9},
+ phone:{limit:30,speed:180,boost:3,easySpeed:141,space:240,easySpace:330,car:92,easyCar:74,gap:3.4,easyGap:6,herds:4,zone:96,easyZone:114,dog:190,easyDog:145,turn:0.62,easyTurn:0.5,window:1.5,easyWindow:2.2,trick:2.8,dash:0.15,loses:false,gate:3.3,easyGate:4.5,freeze:2.6}
 };
 let tuning=tunings.pc,LIMIT=23,HERDS=5;
 function isPhone(){return matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<500}
@@ -219,7 +219,7 @@ function hazards(){
   for(let i=0;i<count;i++){
    const [f0,type,side=0]=items[i],f=count>1?(from+gap*i)/len:clamp(f0,from/len,(from+room)/len);
    const [a,b]=mix(A,B,f),off=side*road.w*(type==='auto'?.19:vert?.2:.13);
-   all.push({x:a+(vert?off:0),y:b+(vert?0:off),u,v,vert,side,off,type,road,colors:carColors[Math.floor(Math.random()*carColors.length)],done:false,cat:0,run:0,dx:0,dy:0})
+   all.push({x:a+(vert?off:0),y:b+(vert?0:off),u,v,vert,side,off,type,road,colors:carColors[Math.floor(Math.random()*carColors.length)],done:false,cat:0,p:94,run:0,dx:0,dy:0})
   }
  }
  add('bolt-sz',[.61,'gödör',-1]);
@@ -378,6 +378,19 @@ function rideHud(){
  help.textContent=started?'':isPhone()?'Nyomj meg egy nyilat, és indulsz! Koppintás: kikerülés. Nyomva tartva: kanyar a fehér nyílnál. A cicánál fékezz!':'Nyomj meg egy nyilat, és indulsz! Rövid nyomás: kikerülés. Nyomva tartva: kanyar a fehér nyílnál. Szóköz: fék a cicánál.'
 }
 
+// A cica eléd fut, és ott marad, akárhová húzódsz. Csak akkor megy tovább, ha megálltál.
+function catMove(e,dt,ahead){
+ const me=(x-bikeX)*e.v+(bikeY+(e.vert?0:WHEELS)-y)*e.u,old=e.p;
+ e.cat+=dt;e.still=hold?0:(e.still||0)+dt;
+ if(e.still>.25&&e.cat>.35)e.leaving=true;
+ e.p+=clamp((e.leaving?-96:me)-e.p,-dt*(e.leaving?300:270),dt*(e.leaving?300:270));
+ e.moves=Math.abs(e.p-old)>dt*40;
+ if(!e.moves&&!e.sat){e.sat=true;play(620,.13,0,.05);play(470,.2,.11,.05)}
+ if(e.leaving&&e.p<=-95){e.done=true;success();return true}
+ if(ahead<34&&Math.abs(e.p-me)<30){if(safe>0)e.done=true;else crash(e);return true}
+ if(ahead<12){e.done=true;success();return true}
+ return false
+}
 function rideUpdate(dt){
  const ox=x,oy=y;
  slow-=dt;safe-=dt;autoWait-=dt;hitT-=dt;
@@ -410,17 +423,14 @@ function rideUpdate(dt){
  lookY+=((dir===0?1:dir===2?-1:0)-lookY)*Math.min(1,dt*6);
  warning=null;let closest=traffic(dt,speed),reach=300;if(expired)return;
  for(let e of events){
-  if(e.done)continue;
+  if(e.done){if(e.type==='cica'&&e.p>-130)e.p-=dt*420;continue}
   const a=e.x-x,b=e.y-y,ahead=Math.abs(a*e.u+b*e.v),side=Math.abs(b*e.u-a*e.v);
   if(side>e.road.w*.79||ahead>reach+60)continue;
   const cat=e.type==='cica';
   if(cat){
+   if(e.road!==nav.road&&!(nav.ids[1]&&e.road===roadOf(leg.b,nav.ids[1]))){if(e.cat)e.done=true;continue}
    if(!e.cat&&ahead<reach*1.1)e.cat=.001;
-   if(e.cat){
-    e.cat+=dt;
-    if(e.cat>=1.55){e.done=true;success();message('A cica átért! Tekerés!',.6);continue}
-    if(ahead<49){autoWait=1.6-e.cat;crash(e);if(expired)return;continue}
-   }
+   if(e.cat&&catMove(e,dt,ahead)){if(expired)return;continue}
   }
   if(ahead<closest&&ahead<(cat?reach*1.1:reach)&&(e.vert===vertical||ahead<95)){warning=e;closest=ahead}
   if(cat)continue;
@@ -544,7 +554,7 @@ function traffic(dt,speed){
  return closest
 }
 
-let herded=0,freeze=0,snacks=1,whistle=0,lastTurn=0,zone,ready=false;
+let lastReady=-9,herded=0,freeze=0,snacks=1,whistle=0,lastTurn=0,zone,ready=false;
 const herdTo=[[540,985],[1010,925],[590,915],[945,870],[812,788]];
 // Rontásnál (mistake) időfutamban egy már meglévő terelés is elvész.
 function spook(text,mistake){
@@ -564,7 +574,9 @@ function targetDog(){
 }
 function callDog(){
  if(stage!=='chase'||paused||dog.run>0||dog.flee>0||whistle>0)return;
- if(!ready){if(freeze>0)message('Előbb állj a körbe!',1.2);else spook('Nem a körben álltál!',true);return}
+ // Egy hajszállal elkésett nyomás még jó, és a kör szélén sem ijed meg.
+ const near=Math.hypot(lady.x-zone[0],lady.y-zone[1])<zone[2]*1.2;
+ if(!ready&&!(near&&time-lastReady<.35)){if(freeze>0||near)message('Előbb állj a körbe!',1.2);else spook('Nem a körben álltál!',true);return}
  herded++;freeze=0;dog.sniff=0;lastTurn=t;dog.run=1;dog.from=[dog.x,dog.y];
  dog.to=herdTo[herded===HERDS?4:herded-1];readyT=0;
  whistle=.55;walkTo=null;ready=false;tune(587,784,880);
@@ -624,10 +636,10 @@ function chaseUpdate(dt){
  }
  d.walk=Math.abs(d.x-old)>.25;d.face=d.walk?Math.sign(d.x-old):Math.sign(p.x-d.x);
  lure=freeze>0;called=0;d.calm-=dt;targetDog();
- readyT=ready?readyT+dt:0;
+ readyT=ready?readyT+dt:0;if(ready)lastReady=time;
  if(d.run<=0&&d.flee<=0&&!freeze){
   if(readyT>tuned('window','easyWindow'))spook('Lassú voltál!',true);
-  else if(!ready&&d.calm<=0&&Math.hypot(p.x-d.x,(p.y-d.y)*1.5)<105)spook('Túl közel mentél!')
+  else if(!ready&&d.calm<=0&&Math.hypot(p.x-d.x,(p.y-d.y)*1.5)<80)spook('Túl közel mentél!')
  }
  chaseHud()
 }
@@ -773,7 +785,7 @@ function drawTurns(){
  }
 }
 function renderEvent(e){
- if(e.done&&e.type==='cica')return;
+ if(e.done&&e.type==='cica'&&e.p<=-125)return;
  let signX=e.x,signY=e.y-26;
  ctx.save();ctx.translate(e.x,e.y);
  const oval=(x,y,w,h,c)=>{ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,7);ctx.fillStyle=c;ctx.fill()};
@@ -801,11 +813,11 @@ function renderEvent(e){
    lamp(-44,-13)
   }
  }else if(e.type==='cica'){
-  const phase=e.cat/1.55,p=94-186*phase;
-  signX-=e.v*p;signY+=e.u*p-16;ctx.translate(-e.v*p,e.u*p);if(e.v===0&&e.u>0)ctx.scale(-1,1);
+  const p=e.p,runs=e.done||e.moves,way=e.vert?e.v:x-e.x;
+  signX-=e.v*p;signY+=e.u*p-26;ctx.translate(-e.v*p,e.u*p);ctx.scale(way<0?-1.35:1.35,1.35);
   oval(0,7,23,6,'#25223160');
-  ctx.translate(0,-Math.abs(Math.sin(phase*30))*6);
-  ctx.strokeStyle='#682e24';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-11,-9);ctx.quadraticCurveTo(-31,-10,-20,-28);ctx.stroke();
+  ctx.translate(0,runs?-Math.abs(Math.sin(time*19))*6:0);
+  ctx.strokeStyle='#682e24';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-11,-9);ctx.quadraticCurveTo(-31,-10,-20+(runs?0:Math.sin(time*5)*6),-28);ctx.stroke();
   oval(0,-8,17,11,'#5c3229');oval(0,-8,15,9,'#ee8943');
   for(let i of [-9,7]){ctx.fillStyle='#65392d';ctx.fillRect(i,0,6,7);ctx.fillRect(i+11,-31,5,11)}
   oval(14,-17,12,11,'#673528');oval(14,-17,10,9,'#f89d4c');oval(14,-13,6,4,'#ffe7c0');
@@ -818,7 +830,7 @@ function renderEvent(e){
   if(!wet){oval(-13,10,5,3,'#937662');oval(2,-13,4,3,'#b29270')}
  }
  ctx.restore();
- if(e===warning&&e.type==='cica')alertSign(signX,signY,'FÉK!')
+ if(e===warning&&e.type==='cica'&&!e.leaving)alertSign(signX,signY,'FÉK!')
 }
 function roadScene(){
  const {z,cx,cy}=camera();
