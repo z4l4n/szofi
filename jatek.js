@@ -65,7 +65,7 @@ function go(next){
  music.song(ride?'bringa':chase||['enter','gate','escape'].includes(next)?'fogocska':'haza');music.rush(next==='gate'?1.3:1);music.quiet(false);show('call',chase);call.disabled=false;pedal.disabled=false;pedal.textContent=ride?'Tekerés':'Virsli 🌭';
  show('petHand',next==='hello');show('gateLock',next==='gate');show('order',chase||next==='gate');$('order').style.cssText='';if(next==='gate')order('Csukd be a kaput!',true);show('action',!moving&&!['arrival','hello','gate','enter','escape','closing'].includes(next));
  $('bottom').classList.toggle('talking',!intro&&!moving);$('task').classList.toggle('danger',next==='gate');
- show('dialog',!intro&&!moving&&next!=='gate');dialog.classList.toggle('results',finish);
+ show('dialog',!intro&&!moving&&!['gate','closing'].includes(next));dialog.classList.toggle('results',finish);
  const lines={
  intro:['','','Időfutam · '+LIMIT+' mp'],
  arrival:['','Szofi?! Hát te meg mit keresel itt kint?'],
@@ -97,7 +97,7 @@ function go(next){
  }
  if(next==='pet'||finish){tune(523,659,784,1047);for(let i=0;i<14;i++)hearts.push([Math.random()*180-90,Math.random()*1.7])}
  if(next==='gate'){gateLimit=tuned('gate','easyGate')+Math.min(escapes,3)*.4;gateHud()}
- if(next==='closing'){play(230,.17);play(154,.14,.12)}
+ if(next==='closing')latchSound();
  if(next==='talk')tune(660,880);
  if(next==='arrival')music.song(null);
  if(next==='escape'){escapes++;tune(440,349,294)}
@@ -189,7 +189,7 @@ function update(dt){
   if(t>gateLimit)go('escape');else gateHud()
  }
  else if(stage==='escape'&&t>1.45)go('chase');
- else if(stage==='closing'&&t>.62)go('talk')
+ else if(stage==='closing'&&t>CUT)go('talk')
 }
 
 
@@ -1009,7 +1009,111 @@ function homeScene(){
   ctx.fillStyle=grad;ctx.fillRect(0,base-48,W,H-base+48)
  }
  placeBubble(left,offsetY,z);
- if(stage==='gate')gateTimer()
+ if(stage==='gate')gateTimer();
+ if(stage==='closing')latchScene()
+}
+// Vágókép a kapuzáráshoz: ferde sávban becsapódik a kapuszárny, a kép ráközelít a kilincsre, és az rákattan.
+const SLAM=.72,CLICK=1.3,CUT=2.5;
+function latchSound(){
+ play(310,.1,.12,.025);play(285,.12,.34,.025);
+ play(120,.2,SLAM,.09);play(78,.28,SLAM+.02,.09);
+ play(1250,.04,CLICK,.06);play(820,.07,CLICK+.04,.08);play(1568,.25,CLICK+.1,.04);play(2093,.4,CLICK+.19,.04)
+}
+function latchScene(){
+ const ease=f=>1-(1-f)**3,part=(a,b)=>clamp((t-a)/(b-a),0,1);
+ const open=ease(part(0,.2))*(1-part(CUT-.2,CUT)**2),wide=W>H,mid=H*(wide?.5:.45),half=H*(wide?.36:.3)*open,tilt=Math.min(W*.07,60);
+ ctx.fillStyle='rgba(10,16,30,'+.62*open+')';ctx.fillRect(0,0,W,H);
+ if(half<2)return;
+ const band=()=>{ctx.beginPath();ctx.moveTo(-20,mid-half+tilt);ctx.lineTo(W+20,mid-half-tilt);ctx.lineTo(W+20,mid+half-tilt);ctx.lineTo(-20,mid+half+tilt);ctx.closePath()};
+ const near=ease(part(SLAM+.1,CLICK)),hit=Math.max(0,1-Math.abs(t-SLAM-.07)/.09)*9+Math.max(0,1-Math.abs(t-CLICK-.06)/.08)*5;
+ const s=Math.max(W/1250,H*(wide?.72:.6)/640)*(1+.5*near+.04*part(CLICK,CUT)),jolt=hit*Math.sin(t*95);
+ ctx.save();band();ctx.clip();
+ ctx.translate(W/2+jolt*.4,mid+jolt);ctx.scale(s,s);ctx.translate(-514,-(335-65*near));
+ const swing=1-(1-part(.16,SLAM)**2)*.62,drop=part(CLICK-.1,CLICK);
+ gateClose(swing,drop);
+ ctx.restore();
+ // Sugárvonalak a kilincs felé, kézzel rajzolt ugrálással.
+ const lines=part(CLICK-.16,CLICK)*(1-part(CLICK+.55,CLICK+.95)*.65),lx=W/2,ly=mid-8*s*near;
+ ctx.save();band();ctx.clip();
+ if(lines>0){
+  const beat=Math.floor(t*12),far=Math.hypot(W,H)*.6,clear=Math.min(W*.4,half*.86);
+  ctx.fillStyle='#fffdf0';ctx.globalAlpha=.8*lines;
+  for(let i=0;i<44;i++){
+   const a=i/44*Math.PI*2+Math.sin(i*7+beat*3)*.05,r=clear*(1.02+.3*Math.abs(Math.sin(i*5+beat))),w=.011+.015*Math.abs(Math.sin(i*3+beat));
+   ctx.beginPath();ctx.moveTo(lx+Math.cos(a)*r,ly+Math.sin(a)*r);ctx.lineTo(lx+Math.cos(a-w)*far,ly+Math.sin(a-w)*far);ctx.lineTo(lx+Math.cos(a+w)*far,ly+Math.sin(a+w)*far);ctx.fill()
+  }
+ }
+ const flash=t>CLICK?1-part(CLICK,CLICK+.2):0;
+ if(flash>0){ctx.globalAlpha=.6*flash;ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H)}
+ ctx.restore();
+ ctx.save();band();ctx.lineWidth=15;ctx.strokeStyle='#1b1526';ctx.stroke();ctx.lineWidth=5;ctx.strokeStyle='#ffd84a';ctx.stroke();ctx.restore();
+ if(t>CLICK&&t<CUT-.12){
+  const f=part(CLICK,CLICK+.16),k=f<1?2.1-1.1*ease(f):1+.03*Math.sin(t*9),size=Math.min(W*.2,H*.19,132);
+  // Csillanás a nyelven.
+  const g=Math.sin(Math.PI*part(CLICK,CLICK+.5))*size*.62;
+  ctx.save();ctx.translate(lx-13*s,ly);ctx.rotate(t*.9);ctx.fillStyle='#fffef2';ctx.beginPath();
+  for(let i=0;i<8;i++){const r=i%2?g*.13:g;ctx.lineTo(Math.cos(i*Math.PI/4)*r,Math.sin(i*Math.PI/4)*r)}ctx.fill();ctx.restore();
+  ctx.save();ctx.translate(W/2+Math.min(W*.14,170),mid-half*.56);ctx.rotate(-.12);ctx.scale(k,k);ctx.globalAlpha=f;
+  ctx.font='italic 1000 '+size+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  ctx.lineWidth=size*.3;ctx.strokeStyle='#1b1526';ctx.strokeText('KATT!',0,0);ctx.lineWidth=size*.13;ctx.strokeStyle='#e2433b';ctx.strokeText('KATT!',0,0);ctx.fillStyle='#fff3a6';ctx.fillText('KATT!',0,0);
+  ctx.restore()
+ }
+}
+// A kapu közelről, a fénykép szerint: hullámos lécek, kopott kék oszlop, rozsdás keret, hullámlemez.
+function gateClose(swing,drop){
+ const r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)},ink='#2e2630';
+ const spots=(x,y,w,h,n,colors)=>{for(let i=0;i<n;i++){const a=Math.abs(Math.sin(i*12.9+x)*43758)%1,b=Math.abs(Math.sin(i*78.2+y)*12543)%1;r(x+a*(w-7),y+b*(h-12),3+a*7,5+b*13,colors[i%colors.length])}};
+ // Udvar: ház, ajtó, lépcső, növények, fű.
+ r(-400,-300,1900,760,'#f2c568');r(-400,-300,430,760,'#e6b455');
+ r(52,-300,232,640,'#eee7da');for(let x=52;x<284;x+=29)r(x,-300,3,640,'#cfc5b3');
+ r(284,-300,28,640,'#4d4650');r(490,-300,90,480,'#f4efe6');r(490,-300,5,480,'#c9bfae');r(580,-300,165,500,'#d7993a');r(745,-300,500,560,'#efbc58');
+ for(let i=0;i<3;i++){r(500,178+i*52,330-i*16,54,['#ded3bd','#d2c5ab','#c6b799'][i]);r(500,178+i*52,330-i*16,5,'#f4ecd9')}
+ for(let i=0;i<3;i++)r(330,236+i*36,154,31,i%2?'#e9ba5e':'#f6d283');
+ r(-400,336,1900,270,'#7fb03f');r(500,336,330,270,'#d9cdb2');for(let i=0;i<5;i++)r(500,388+i*46,330,4,'#b9aa8a');
+ for(let i=0;i<150;i++){const x=-390+i*12.4,g=12+Math.abs(Math.sin(i*9))*26;r(x,352-g+i%4*9,4,g+10,i%3?'#5f9632':'#a5cc55')}
+ for(const [x,y,k] of [[640,262,1],[812,250,.8],[-60,200,1.6],[1010,210,1.7]])for(let i=0;i<15;i++){ctx.fillStyle=i%3?'#3f7a35':'#79ad44';ctx.beginPath();ctx.ellipse(x+Math.sin(i*5)*38*k,y+Math.cos(i*3)*62*k,17*k,9*k,i,0,7);ctx.fill()}
+ r(-400,604,1900,500,'#d8c39c');r(-400,604,1900,7,'#a98f68');spots(-380,625,1840,330,90,['#c8b188','#e8d8b5','#b89f76']);
+ const picket=(x,top,end,w)=>{
+  const a=w/2;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x+a,top+20);ctx.lineTo(x+a*.62,top+35);ctx.quadraticCurveTo(x+a*1.35,top+62,x+a,top+104);
+  ctx.quadraticCurveTo(x+a*.45,top+190,x+a*.8,end-100);ctx.quadraticCurveTo(x+a*1.4,end-62,x+a*.66,end-44);ctx.lineTo(x+a,end);
+  ctx.lineTo(x-a,end);ctx.lineTo(x-a*.66,end-44);ctx.quadraticCurveTo(x-a*1.4,end-62,x-a*.8,end-100);ctx.quadraticCurveTo(x-a*.45,top+190,x-a,top+104);
+  ctx.quadraticCurveTo(x-a*1.35,top+62,x-a*.62,top+35);ctx.lineTo(x-a,top+20);ctx.closePath();
+  ctx.fillStyle='#8f8878';ctx.fill();ctx.save();ctx.clip();r(x-a-4,top,a*.85,end-top,'#b1a996');r(x+a*.45,top,a,end-top,'#6b6559');
+  for(let i=0;i<4;i++)r(x-a*.4+i*a*.3,top+45+i*71%190,2,55+i*13,'#5d574c');r(x-3,top+48,6,6,'#3b352f');r(x-3,end-32,6,6,'#3b352f');ctx.restore();
+  ctx.lineWidth=4;ctx.strokeStyle=ink;ctx.stroke()
+ };
+ const frame=(x,y,w,h,c)=>{r(x-3,y-3,w+6,h+6,ink);r(x,y,w,h,c);spots(x,y,w,h,Math.round((w+h)/22),['#a23f2b','#d2694a','#7d3a27','#5d9be6'])};
+ const leaf=(a,b,first,step,n)=>{
+  frame(a,66,b-a,11,'#4a8be0');frame(a,366,b-a,13,'#4a8be0');
+  r(a+6,424,b-a-12,180,'#a9aca9');
+  for(let x=a+10;x<b-12;x+=17){r(x,424,6,180,'#d4d5cf');r(x+10,424,4,180,'#767a7c')}
+  spots(a+14,570,b-a-28,40,16,['#a8693f','#8d5634']);
+  frame(a,414,b-a,14,'#b5492f');frame(a,596,b-a,15,'#97492c');frame(a,414,18,197,'#c45a3e');frame(b-18,414,18,197,'#c45a3e');
+  for(let i=0;i<n;i++)picket(first+step*i,[34,40,36,30,38,33,28,36][i%8],[412,406,410,404,408,400,404,398][i%8],25)
+ };
+ const post=x=>{
+  r(x-4,58,82,566,ink);r(x,62,74,558,'#3d83dc');r(x+6,62,15,558,'#7db4f4');r(x+54,62,20,558,'#285fae');r(x,62,74,9,'#a5563c');
+  spots(x+10,90,52,480,15,['#c9807a','#9c5a42','#8fbdf2','#d9a49a'])
+ };
+ // Szomszédos kerítésmezők, hogy széles képernyőn is folytatódjon.
+ leaf(-345,12,-322,52,7);leaf(952,1330,975,52,7);
+ post(16);post(874);
+ leaf(94,500,108,51.5,8);frame(486,40,11,384,'#3c79d8');
+ // A jobb szárny a jobb oszlopon fordul.
+ ctx.save();ctx.translate(870,0);ctx.transform(swing,(1-swing)*-.13,0,1,0,0);ctx.translate(-870,0);
+ if(swing<1)ctx.globalAlpha=1;
+ leaf(506,870,517,48.5,8);
+ // Rozsdás zárlap, fehér kilincs és a nyelv.
+ frame(503,222,29,98,'#7b4a30');r(506,226,6,90,'#a86a45');for(const y of [232,306])r(514,y,7,7,'#34251f');
+ const slide=drop*36;
+ r(497-slide,276,40,17,ink);r(500-slide,279,34,11,'#c9ced2');r(500-slide,279,34,4,'#f6f8f8');
+ ctx.save();ctx.translate(518,259);ctx.rotate(-.95*(1-drop*(1+.35*Math.sin(drop*Math.PI))));
+ ctx.lineCap='round';ctx.lineWidth=22;ctx.strokeStyle=ink;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(60,0);ctx.stroke();
+ ctx.lineWidth=14;ctx.strokeStyle='#f3f1ea';ctx.stroke();ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.beginPath();ctx.moveTo(4,-3);ctx.lineTo(56,-3);ctx.stroke();
+ ctx.beginPath();ctx.arc(0,0,13,0,7);ctx.fillStyle=ink;ctx.fill();ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.fillStyle='#b87348';ctx.fill();ctx.restore();
+ ctx.restore();
+ // A bal szárny fogadóvasa takarja a nyelv végét.
+ r(462,264,25,42,ink);r(465,267,19,36,'#8a5335');r(465,267,6,36,'#b87850')
 }
 function loop(ms){
  let dt=Math.min(.05,(ms-(loop.last||ms))*.001);loop.last=ms;
