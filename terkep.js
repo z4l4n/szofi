@@ -1,7 +1,10 @@
 'use strict';
 // A csomópontok a kapott térkép síkjában. A koordinátákat csak egyszer méretezzük.
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
-const point=(x,y)=>[Math.round(x*5.45+26),Math.round(y*5.45+240)];
+// A hosszú, üres utcaszakaszok közepe kimarad, a sarkok környéke változatlan.
+const cut=(v,from,to,by)=>v<=from?v:v>=to?v-by:from+(v-from)*(to-from-by)/(to-from);
+const wx=x=>cut(cut(x,3050,3420,350),2220,2590,350),wy=y=>cut(y,780,1290,500);
+const point=(x,y)=>[Math.round(wx(x*5.45+26)),Math.round(wy(y*5.45+240))];
 const nodes={
  bolt:[60,30],sz:[145,31],alk:[234,34],bem:[371,37],kl:[530,40],ga:[687,43],
  m1:[57,258],s1:[144,259],a1:[231,260],p:[283,263],zs:[283,231],j1:[283,318],j2:[290,325],
@@ -107,7 +110,7 @@ beyond(102,false,[[-122,-126],[-122,30],[-122,256],[-122,511],[-124,760]]);
 beyond(86,true,[[841,48],[840,332]]);
 beyond(90,false,[[51,602],[230,604],[275,603],[282,595],[280,511]]);
 beyond(90,false,[[230,604],[229,800]]);
-const scenery=[...streets,...backdrop],padX=1170,padY=1020,worldWidth=6440,worldHeight=5460;
+const scenery=[...streets,...backdrop],padX=1170,padY=1020,worldWidth=5740,worldHeight=4960;
 // Utcatáblák: a saját utcájuk szélén, a sarok közelében, úgy, hogy egyetlen utat se takarjanak.
 const signs=[];
 function placeSigns(){
@@ -137,7 +140,7 @@ function placeSigns(){
 }
 placeSigns();
 function buildMap(atlas){
- const m=document.createElement('canvas');m.width=4080;m.height=3430;
+ const m=document.createElement('canvas');m.width=3636;m.height=3116;
  const g=m.getContext('2d'); g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
  let seed=501;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
@@ -149,16 +152,17 @@ function buildMap(atlas){
  const props=[],mw=worldWidth,mh=worldHeight;
  g.scale(m.width/mw,m.height/mh);g.translate(padX,padY);
  rect(-padX,-padY,mw,mh,'#a9c76e');
+ const land=(x,y,w,h,c)=>field(wx(x),wy(y),wx(x+w)-wx(x),wy(y+h)-wy(y),c);
  function field(x,y,w,h,base){
   rect(x,y,w,h,base);for(let i=0;i<w;i+=14)rect(x+i,y,6,h,'#684a2530');
   for(let i=0;i<w*h/350;i++)rect(x+rnd()*w,y+rnd()*h,4+rnd()*6,3,'#ffec9947')
  }
- field(1730,-820,895,1163,'#94b750');field(2640,-820,280,1159,'#bcac61');
- field(2070,3140,3400,1400,'#bba65b');field(3060,2692,2300,480,'#c7a766');
+ land(1730,-820,895,1163,'#94b750');land(2640,-820,280,1159,'#bcac61');
+ land(2070,3140,3400,1400,'#bba65b');land(3060,2692,2300,480,'#c7a766');
  for(let i=0;i<2700;i++)ellipse(rnd()*mw-padX,rnd()*mh-padY,13+rnd()*57,7+rnd()*22,rnd()<.5?'#53884835':'#e2dd7842');
  for(let i=0;i<78000;i++)rect(rnd()*mw-padX,rnd()*mh-padY,2+rnd()*6,2,rnd()<.5?'#48643545':'#fff79a55');
- const reserved=(x,y)=>(x>350&&x<765&&y>397&&y<775)||(x>homeX&&x<homeX+430&&y>homeY-142&&y<homeY+375)||(x>1530&&x<1990&&y>1540&&y<2040)||(x>1640&&x<2700&&y<348)||(x>2050&&y>3110)||(x>3040&&y>2680)||(x>50&&x<350&&y>1300&&y<1680);
- for(let [x0,x1] of [[-1210,-637],[-635,-146],[-146,346],[348,809],[810,1290],[1290,2035],[2035,2890],[2890,3750],[3750,4608],[4610,5350]]){
+ const reserved=(x,y)=>(x>350&&x<765&&y>397&&y<775)||(x>homeX&&x<homeX+430&&y>homeY-142&&y<homeY+375)||(x>1530&&x<1990&&y>wy(1540)&&y<wy(2040))||(x>1640&&x<wx(2700)&&y<348)||(x>2050&&y>wy(3110))||(x>homeX+164&&y>wy(2680))||(x>50&&x<350&&y>wy(1300)&&y<wy(1680));
+ for(let [x0,x1] of [[-1210,-637],[-635,-146],[-146,346],[348,809],[810,1290],[1290,2035],[2035,2890],[2890,3750],[3750,4608],[4610,5350]].map(a=>a.map(wx))){
   for(let x=x0+155;x<x1-55;x+=156)for(let y=-843;y<mh-padY+40;y+=156){
    const near=nearest(x,y-49,scenery);
    if(reserved(x,y)||near.d<near.road.w/2+93)continue;
@@ -208,7 +212,7 @@ function buildMap(atlas){
  // Útburkolati jelek és a kisebb ABC a Puskin utcánál.
  for(let i=0;i<8;i++)rect(startX-64+i*17,startY+96,10,40,'#efeaca');
  for(let i=0;i<7;i++)rect(startX+94,startY-56+i*17,34,10,'#efeaca');
- props.push([7,197,1565,186],[15,193,1612,83],[8,109,1422,123],[9,740,696,103]);
+ props.push([7,197,wy(1565),186],[15,193,wy(1612),83],[8,109,wy(1422),123],[9,740,696,103]);
  // Játszótér hintával és csúszdával.
  let [jx,jy]=point(325,307);
  ellipse(jx,jy,144,55,'#e4cb86');

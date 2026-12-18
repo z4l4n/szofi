@@ -63,9 +63,9 @@ function go(next){
  show('lives',ride);show('lanes',ride);show('pad',chase);show('score',ride);show('easy',intro);show('timeout',false);expired=false;
  pedal.classList.remove('braking','alarm');$('task').classList.remove('hit');action.style.background='';
  music.song(ride?'bringa':chase||['enter','gate','escape'].includes(next)?'fogocska':'haza');music.rush(next==='gate'?1.3:1);music.quiet(false);show('call',chase);call.disabled=false;pedal.disabled=false;pedal.textContent=ride?'Tekerés':'Virsli 🌭';
- show('petHand',next==='hello');show('gateLock',next==='gate');show('action',!moving&&!['arrival','hello','gate','enter','escape','closing'].includes(next));
+ show('petHand',next==='hello');show('gateLock',next==='gate');show('order',chase||next==='gate');$('order').style.cssText='';if(next==='gate')order('Csukd be a kaput!',true);show('action',!moving&&!['arrival','hello','gate','enter','escape','closing'].includes(next));
  $('bottom').classList.toggle('talking',!intro&&!moving);$('task').classList.toggle('danger',next==='gate');
- show('dialog',!intro&&!moving);dialog.classList.toggle('results',finish);
+ show('dialog',!intro&&!moving&&next!=='gate');dialog.classList.toggle('results',finish);
  const lines={
  intro:['','','Időfutam · '+LIMIT+' mp'],
  arrival:['','Szofi?! Hát te meg mit keresel itt kint?'],
@@ -92,8 +92,8 @@ function go(next){
   rideHud();heartIntro()
  }
  if(chase){
-  lady={x:650,y:930,face:1};dog={x:946,y:998,face:1,sniff:0,run:0,dx:0,dy:0,flee:0,calm:0};ready=false;readyT=0;herded=0;freeze=0;whistle=0;lastTurn=0;targetDog();
-  walkTo=null;lure=false;called=0;message('Állj Szofi mögé a körbe! Ha zöld, tereld a kapu felé!',4);chaseHud()
+  lady={x:650,y:930,face:1};dog={x:946,y:998,face:1,sniff:0,run:0,dx:0,dy:0,flee:0,calm:0};ready=false;readyT=0;herded=0;freeze=0;whistle=0;lastTurn=0;chaseCam=null;targetDog();
+  walkTo=null;lure=false;called=0;chaseHud()
  }
  if(next==='pet'||finish){tune(523,659,784,1047);for(let i=0;i<14;i++)hearts.push([Math.random()*180-90,Math.random()*1.7])}
  if(next==='gate'){gateLimit=tuned('gate','easyGate')+Math.min(escapes,3)*.4;gateHud()}
@@ -169,7 +169,7 @@ function meter(name,hint,f){
 }
 function gateHud(){
  const left=gateLimit-t;
- meter('Kiskapu','Gyorsan, csukd be!',left/gateLimit);
+ meter('Kiskapu','',left/gateLimit);
 }
 function update(dt){
  if(expired)return;time+=dt;t+=dt;
@@ -196,10 +196,10 @@ let storyTold=false;
 const NOTICE=1.15;
 // Telefonon fele annyit látni előre és ujjal lassabb a váltás, ezért külön tempót kap.
 const tunings={
- pc:{limit:27,speed:240,boost:5,easySpeed:179,car:125,easyCar:90,gap:1.9,easyGap:3.4,herds:5,zone:70,easyZone:78,dog:320,easyDog:275,turn:1,easyTurn:.88,window:.7,easyWindow:1.2,trick:1.1,dash:.5,loses:true,gate:2.4,easyGate:3.6,freeze:1.9},
- phone:{limit:36,speed:180,boost:3,easySpeed:141,car:92,easyCar:74,gap:2.9,easyGap:4.4,herds:4,zone:86,easyZone:104,dog:245,easyDog:175,turn:.78,easyTurn:.62,window:1.25,easyWindow:1.8,trick:2.3,dash:.25,loses:false,gate:3.3,easyGate:4.5,freeze:2.6}
+ pc:{limit:23,speed:240,boost:5,easySpeed:179,space:205,easySpace:270,car:125,easyCar:90,gap:1.9,easyGap:3.4,herds:5,zone:92,easyZone:108,dog:320,easyDog:275,turn:1,easyTurn:.88,window:.7,easyWindow:1.2,trick:1.1,dash:.5,loses:true,gate:2.4,easyGate:3.6,freeze:1.9},
+ phone:{limit:30,speed:180,boost:3,easySpeed:141,space:240,easySpace:330,car:92,easyCar:74,gap:3.4,easyGap:6,herds:4,zone:106,easyZone:128,dog:245,easyDog:175,turn:.78,easyTurn:.62,window:1.25,easyWindow:1.8,trick:2.3,dash:.25,loses:false,gate:3.3,easyGate:4.5,freeze:2.6}
 };
-let tuning=tunings.pc,LIMIT=27,HERDS=5;
+let tuning=tunings.pc,LIMIT=23,HERDS=5;
 function isPhone(){return matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<500}
 function adapt(){tuning=tunings[isPhone()?'phone':'pc'];LIMIT=tuning.limit;HERDS=tuning.herds}
 const tuned=(hard,easy)=>timed?tuning[hard]:tuning[easy];
@@ -213,8 +213,8 @@ function hazards(){
  function add(segment,...items){
   const road=paths[segment],{A,B,len}=road;
   const u=(B[0]-A[0])/len,v=(B[1]-A[1])/len,vert=Math.abs(v)>Math.abs(u);
-  const free=id=>id==='bolt'?210:junction(id)?220:id==='haza'?150:90,from=free(road.a),room=len-from-free(road.b);
-  const count=room<0?0:Math.min(items.length,Math.floor(room/195)+1),gap=count>1?room/(count-1):0;
+  const free=id=>id==='bolt'?190:junction(id)?200:id==='haza'?150:90,from=free(road.a),room=len-from-free(road.b);
+  const count=room<0?0:Math.min(items.length,Math.floor(room/tuned('space','easySpace'))+1),gap=count>1?room/(count-1):0;
   for(let i=0;i<count;i++){
    const [f0,type,side=0]=items[i],f=count>1?(from+gap*i)/len:clamp(f0,from/len,(from+room)/len);
    const [a,b]=mix(A,B,f),off=side*road.w*(type==='auto'?.19:vert?.2:.13);
@@ -332,9 +332,9 @@ function crash(e){
  if(lives<=0)endRace(true)
 }
 function camera(){
- let z=clamp(Math.min(W/600,H/560),.5,1.44);
+ const wide=W>H,z=clamp(Math.min(W/470,H/(wide?440:600)),.6,1.6);
  const start=Math.max(0,1-Math.hypot(x-startX,y-startY)/340);
- return {z,cx:W*.5-Math.min(W*.25,148*z)*start-lookX*W*.13*(1-start),cy:H*.46-lookY*H*.105}
+ return {z,cx:W*.5-Math.min(W*.25,148*z)*start-lookX*W*(wide?.13:.24)*(1-start),cy:H*.46-lookY*H*(wide?.2:.105)}
 }
 function rideHud(){
  if(started&&!storyTold){storyTold=true;bubble=null;dialog.classList.remove('bubble');show('dialog',false)}
@@ -388,7 +388,7 @@ function rideUpdate(dt){
  feet+=((vertical?20:WHEELS)-feet)*Math.min(1,dt*8);
  lookX+=((dir===1?1:dir===3?-1:0)-lookX)*Math.min(1,dt*6);
  lookY+=((dir===0?1:dir===2?-1:0)-lookY)*Math.min(1,dt*6);
- warning=null;let closest=traffic(dt,speed),reach=timed?300:245;if(expired)return;
+ warning=null;let closest=traffic(dt,speed),reach=300;if(expired)return;
  for(let e of events){
   if(e.done)continue;
   const a=e.x-x,b=e.y-y,ahead=Math.abs(a*e.u+b*e.v),side=Math.abs(b*e.u-a*e.v);
@@ -544,25 +544,25 @@ function targetDog(){
 }
 function callDog(){
  if(stage!=='chase'||paused||dog.run>0||dog.flee>0||whistle>0)return;
- if(!ready){if(freeze>0)message('Előbb állj be a körbe!',1.2);else spook('Nem a körben álltál, elszaladt!',true);return}
+ if(!ready){if(freeze>0)message('Előbb állj a körbe!',1.2);else spook('Nem a körben álltál!',true);return}
  herded++;freeze=0;dog.sniff=0;lastTurn=t;dog.run=1;dog.from=[dog.x,dog.y];
  dog.to=herdTo[herded===HERDS?4:herded-1];readyT=0;
  whistle=.55;walkTo=null;ready=false;tune(587,784,880);
- message(['','Szép volt! Most a másik oldalról!','Ügyes! Jöhet a harmadik!','Már közel a kapu!','Még egy utolsó terelés!','Futás a kapuhoz!'][herded===HERDS?5:herded===HERDS-1?4:herded],1.3);
+ message(['','Szép volt!','Ügyes!','Már közel a kapu!','Még egyszer!','Irány a kapu!'][herded===HERDS?5:herded===HERDS-1?4:herded],1.3);
  chaseHud()
 }
 function sausage(){
  if(stage!=='chase'||paused||dog.run>0||dog.flee>0||freeze>0||snacks<=0)return;
- snacks--;freeze=tuning.freeze;tune(784,659);message('Szofi megállt. Gyorsan mögé!',1.8)
+ snacks--;freeze=tuning.freeze;tune(784,659);message('Megállt! Gyorsan mögé!',1.8)
 }
+function order(text,go=false){const el=$('order');if(el.textContent!==text)el.textContent=text;el.classList.toggle('go',go)}
 function chaseHud(){
- meter('Terelés  '+herded+' / '+HERDS,ready?'Most tereld!':dog.run>0?'Fut a kapu felé!':freeze>0?'Megállt a virsliért!':'Állj Szofi mögé!',herded/HERDS);
- call.disabled=dog.run>0||whistle>0;call.textContent=ready?'Terelés!':'Terelés';call.classList.toggle('ready',ready);
+ meter('Terelés  '+herded+' / '+HERDS,'',herded/HERDS);
+ order(dog.run<=0&&ready?'Most! TERELÉS!':time<until?notice:dog.run>0?'Fut a kapuhoz!':freeze>0?'Megállt! Gyorsan mögé!':'Állj a körbe Szofi mögé!',ready);
+ call.disabled=dog.run>0||whistle>0;call.textContent=ready?'TERELÉS!':'Terelés';call.classList.toggle('ready',ready);call.classList.toggle('alarm',ready);
  pedal.textContent=freeze>0?'Virsli · '+Math.ceil(freeze)+' mp':snacks?'Virsli × '+snacks:'Nincs több virsli';
  pedal.disabled=snacks===0||freeze>0||dog.run>0;
- help.classList.toggle('urgent',false);
- help.textContent=ready?'Most! Nyomd meg a Terelést!':time<until?notice:
- 'Állj Szofi mögé a körbe! Ha zöld, nyomd meg a Terelést!'
+ help.textContent=''
 }
 
 function chaseUpdate(dt){
@@ -606,13 +606,25 @@ function chaseUpdate(dt){
  lure=freeze>0;called=0;d.calm-=dt;targetDog();
  readyT=ready?readyT+dt:0;
  if(d.run<=0&&d.flee<=0&&!freeze){
-  if(readyT>tuned('window','easyWindow'))spook('Lassú voltál, elszaladt!',true);
-  else if(!ready&&d.calm<=0&&Math.hypot(p.x-d.x,(p.y-d.y)*1.5)<105)spook('Túl közel mentél, elszaladt!')
+  if(readyT>tuned('window','easyWindow'))spook('Lassú voltál!',true);
+  else if(!ready&&d.calm<=0&&Math.hypot(p.x-d.x,(p.y-d.y)*1.5)<105)spook('Túl közel mentél!')
  }
  chaseHud()
 }
+// Közel megy, de Szofi, a gazdi és a kör mindig a képen marad.
+let chaseCam=null;
+function chaseCamera(){
+ const points=[[lady.x,lady.y],[lady.x,lady.y-250],[dog.x,dog.y],[dog.x,dog.y-190],...(dog.run>0?[[812,640]]:[[zone[0]-zone[2]+95,zone[1]+zone[2]],[zone[0]+zone[2]-95,zone[1]]])];
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),l=Math.min(...xs)-130,r=Math.max(...xs)+130,a=Math.min(...ys)-20,b=Math.max(...ys)+30;
+ const least=Math.min(W/1320,H/955),z=clamp(Math.min((W-(W<H?0:H<511?310:60))/(r-l),H*(W<H?.55:.66)/(b-a)),least,least*2.1),half=W/z/2;
+ const goal={z,x:half>768?798:clamp((l+r)/2,half,1536-half),y:(a+b)/2};
+ if(!chaseCam)chaseCam={...goal,at:time};
+ const f=1-Math.exp(-Math.max(0,time-chaseCam.at)*3.6);chaseCam.at=time;
+ for(const k of ['z','x','y'])chaseCam[k]+=(goal[k]-chaseCam[k])*f;
+ return chaseCam
+}
 function chaseScene(){
- const z=Math.min(W/1320,H/955),ox=W*.5-798*z,oy=H*(W<H?.51:.46)-865*z;
+ const {z,x:cx,y:cy}=chaseCamera(),ox=W*.5-(W>H&&H<511?72:0)-cx*z,oy=H*(W<H?.45:H<511?.56:.48)-cy*z;
  walkTransform={z,ox,oy};
  ctx.fillStyle='#193e37';ctx.fillRect(0,0,W,H);
  ctx.save();ctx.translate(ox,oy);ctx.scale(z,z);
@@ -643,14 +655,16 @@ function chaseScene(){
  }
  actor(5,259,807,160);
  function ring(a,k,r,c){ctx.strokeStyle=c;ctx.lineWidth=7;ctx.beginPath();ctx.ellipse(a,k,r,r*.44,0,0,7);ctx.stroke()}
- ring(812,771,91,'#ffec83');arrow(812,654+13*Math.sin(time*5),Math.PI/2,4.2);
+ // Mindig csak egy nyíl mutatja, mi a dolgod: előbb a kör, aztán a kapu.
+ if(ready||dog.run>0){ring(812,771,91,'#ffec83');arrow(812,654+13*Math.sin(time*5),Math.PI/2,4.2)}
  if(walkTo)ring(...walkTo,33,'#fff2ca');
  if(dog.run<=0){
   const [a,k,r]=zone;
   ctx.fillStyle=ready?'#22d880ac':'#f1ae1390';ctx.beginPath();ctx.arc(a,k,r,0,Math.PI*2);ctx.fill();
   ctx.lineWidth=13;ctx.strokeStyle='#322737bb';ctx.stroke();ctx.lineWidth=8;
   ctx.strokeStyle=ready?'#84ffd1':'#fff79d';ctx.stroke();
-  ctx.fillStyle='#fff7c0';ctx.font='900 57px system-ui';ctx.textAlign='center';ctx.fillText(ready?'✓':''+(herded+1),a,k+18)
+  ctx.fillStyle='#fff7c0';ctx.font='900 '+r*.56+'px system-ui';ctx.textAlign='center';ctx.strokeStyle='#322737';ctx.lineWidth=9;ctx.lineJoin='round';ctx.strokeText(ready?'MOST!':'IDE!',a,k+r*.2);ctx.fillText(ready?'MOST!':'IDE!',a,k+r*.2);
+  if(!ready)arrow(a,k-r-38+12*Math.sin(time*6),Math.PI/2,2.6)
  }
  const woman=()=>{
   let h=247+(lady.walk?7*Math.sin(t*21):0);
@@ -820,7 +834,7 @@ function roadScene(){
  }
  const mw=Math.min(168,W*.31,H*.27),mh=mw*.8,xx=W-mw-13,yy=H<510?72:88;
  ctx.save();ctx.translate(xx,yy);ctx.fillStyle='#17362fe8';ctx.beginPath();ctx.roundRect(0,0,mw,mh,12);ctx.fill();
- ctx.scale(mw/4040,mw/4040);ctx.translate(-15,-80);ctx.lineCap='round';
+ ctx.scale(mw/3360,mw/3360);ctx.translate(-15,-80);ctx.lineCap='round';
  for(let {A,B} of streets){ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.strokeStyle='#92b59d';ctx.lineWidth=47;ctx.stroke()}
  ctx.beginPath();for(let [a,b] of nav.route)ctx.lineTo(a,b);ctx.lineWidth=78;ctx.strokeStyle='#ffd964';ctx.stroke();
  ctx.fillStyle='#ff8c77';ctx.beginPath();ctx.arc(homeX,homeY,137,0,7);ctx.fill();
@@ -864,7 +878,7 @@ function placeBubble(left,top,z){
  const px=left+822*z,py=top+684*z,hand=$('petHand');
  let limit=Infinity;
  if(stage==='hello'){hand.style.left=px+'px';hand.style.top=py+'px';limit=py-hand.offsetHeight-8}
- if(stage==='gate'){const lock=$('gateLock');lock.style.left=left+812*z+'px';lock.style.top=top+742*z+'px'}
+ if(stage==='gate'){const lock=$('gateLock');lock.style.left=left+812*z+'px';lock.style.top=top+742*z+'px';$('order').style.top=top+742*z+18+'px'}
  if(bubble)drawBubble(left+bubble.x*z,top+bubble.y*z-14,w=>{
   const raised=bubble.avoid&&left+bubble.x*z-w*.24<left+bubble.avoid[0]*z?top+bubble.avoid[1]*z-14:Infinity;
   return Math.min(raised,left+bubble.x*z+w*.38>px-40?limit:Infinity)
@@ -887,9 +901,9 @@ function drawBubble(hx,by,limit=()=>Infinity){
 }
 function homeScene(){
  const intro=stage==='intro',done=stage==='done',wide=W/H>1.48;
- let z=Math.max(W/1536,H/1024);
+ let z=Math.max(W/1536,H/1024)*(intro?1:1.18);
 
- if(W/H<1.17)z=Math.max(W/1536,Math.min(H/1024,W/870));
+ if(W/H<1.17)z=Math.max(W/1536,Math.min(H/1024,W/(intro?870:700)));
  const sceneH=1024*z,sceneW=1536*z;
  let offsetY=sceneH<H?(H-sceneH)*(intro?.51:done&&H<720?.2:.43):clamp(H*(intro?.68:.66)-z*764,H-sceneH,0);
  let left=clamp(W*.5-z*(wide&&!intro?925:800),W-sceneW,0);
@@ -939,6 +953,13 @@ function homeScene(){
  if(!intro&&(['gate','closing','talk','bye','done'].includes(stage)||stage==='enter'&&t>1.61)){
   ctx.drawImage(home,658,578,89,158,658,578,89,158);
   ctx.drawImage(home,878,578,88,158,878,578,88,158)
+ }
+ if(stage==='gate'){
+  // Minden elsötétül a kapu körül, és a lakat mögül fénykörök indulnak.
+  const dark=ctx.createRadialGradient(812,640,130,812,640,420);dark.addColorStop(0,'#0b1c2400');dark.addColorStop(1,'#0b1c24a6');
+  ctx.fillStyle=dark;ctx.fillRect(-left/z,-offsetY/z,W/z,H/z);
+  for(let i=0;i<3;i++){const f=(time*.9+i/3)%1;ctx.globalAlpha=(1-f)*.95;ctx.strokeStyle='#ffe14d';ctx.lineWidth=11*(1-f)+2;ctx.beginPath();ctx.arc(812,688,42+f*95,0,7);ctx.stroke()}
+  ctx.globalAlpha=1
  }
  ctx.restore();
  if(sceneH<H){
