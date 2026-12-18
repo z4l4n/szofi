@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('screen'),ctx=canvas.getContext('2d'),
 action=$('action'),dialog=$('dialog'),title=$('title'),pad=$('pad'),knob=$('knob'),pedal=$('pedal');
-let W,H,dpr,world,home,fig,mom,cycle,stage='load',paused=false,time=0,t=0,x=startX,y=startY,dist=0,dir=0,hold=false,stick=null,joy=[0,0],keys=new Set(),audio,mute=false,lastTick=0;
+let W,H,dpr,world,home,fig,mom,cycle,stage='load',paused=false,time=0,t=0,x=startX,y=startY,dist=0,dir=0,hold=false,stick=null,joy=[0,0],keys=new Set(),audio,mute=false,smiles=[],lastTick=0;
 const icon=(path)=>'<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
 function resize(){loop.redraw=true;W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',resize);resize()
@@ -55,7 +55,7 @@ function message(text,duration=2.3){notice=text;until=time+duration}
 function clockLabel(){let n=Math.floor(elapsed);return Math.floor(n/60)+' p '+String(n%60).padStart(2,'0')+' mp'}
 function go(next){
  if(next==='intro'||next==='ride')adapt();
- release();stage=next;t=0;page=0;until=0;
+ release();stage=next;t=0;page=0;smiles=[];until=0;
  const intro=next==='intro',ride=next==='ride',finish=next==='done',chase=next==='chase',moving=chase||ride;
  show('full',isPhone()&&!navigator.standalone);show('fullTip',false);
  show('title',intro);show('task',moving||next==='gate');show('pause',!intro&&!finish);
@@ -94,7 +94,7 @@ function go(next){
   lady={x:650,y:930,face:1};dog={x:946,y:998,face:1,sniff:0,run:0,dx:0,dy:0,flee:0,calm:0};ready=false;readyT=0;herded=0;freeze=0;whistle=0;lastTurn=0;chaseCam=null;targetDog();
   walkTo=null;lure=false;called=0;chaseHud()
  }
- if(next==='pet'||finish){tune(523,659,784,1047);}
+ if(next==='pet'||finish){tune(523,659,784,1047);for(let i=0;i<9;i++)smiles.push([Math.random()*190-95,i*.24])}
  if(next==='gate'){gateLimit=tuned('gate','easyGate')+Math.min(escapes,3)*.4;gateHud()}
  if(next==='closing')latchSound();
  if(next==='talk')tune(330,262);
@@ -709,6 +709,7 @@ function chaseScene(){
  const setter=()=>{
   const sit=lure;
   actor(sit?8:6,dog.x,dog.y-(dog.walk?12*Math.abs(Math.sin(t*15)):0),sit?165:142+4*Math.sin(t*8),dog.face>0);
+  if(lure||ready)grin(dog.x,dog.y-190,19);
  };
  if(dog.y>lady.y){woman();setter()}else{setter();woman()}
  ctx.restore();
@@ -729,6 +730,16 @@ function bike(a,b,h,face,phase){
  const idx=[0,1,2,1][Math.floor(phase/18)%4],left=face===3;
  let crop=face===0?[idx*505+144,5,238,495]:[idx*500+50,520,440,487];
  sprite(cycle,crop,a,b,h,left)
+}
+// Összeszorított fogsorral vigyorgó arc buborékban.
+function grin(a,b,r){
+ ctx.save();ctx.translate(a,b);ctx.scale(r/20,r/20);ctx.lineCap=ctx.lineJoin='round';
+ ctx.beginPath();ctx.arc(0,0,26,0,7);ctx.fillStyle='#ffffffc8';ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#2a2340';ctx.stroke();
+ ctx.beginPath();ctx.arc(0,0,20,0,7);ctx.fillStyle='#ffd23e';ctx.fill();ctx.beginPath();ctx.arc(-5,-7,11,0,7);ctx.fillStyle='#ffe785';ctx.fill();ctx.beginPath();ctx.arc(0,0,20,0,7);ctx.lineWidth=2.5;ctx.stroke();
+ ctx.lineWidth=3;for(const e of [-8,8]){ctx.beginPath();ctx.arc(e,-3.5,4.4,Math.PI*1.1,Math.PI*1.9);ctx.stroke()}
+ ctx.beginPath();ctx.moveTo(-13.5,2);ctx.lineTo(13.5,2);ctx.quadraticCurveTo(13,14,0,14.5);ctx.quadraticCurveTo(-13,14,-13.5,2);ctx.closePath();ctx.fillStyle='#fff';ctx.fill();
+ ctx.save();ctx.clip();ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-14,7.6);ctx.lineTo(14,7.6);for(let i=-9;i<=9;i+=4.5){ctx.moveTo(i,1);ctx.lineTo(i,15)}ctx.stroke();ctx.restore();ctx.lineWidth=2.5;ctx.stroke();
+ ctx.restore()
 }
 function heart(a,b,size){
  ctx.fillStyle='#ff5a66';ctx.strokeStyle='#642939';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(a,b);ctx.bezierCurveTo(a-size*1.65,b-size,a-size*.48,b-size*1.55,a,b-size*.92);ctx.bezierCurveTo(a+size*.48,b-size*1.55,a+size*1.65,b-size,a,b);ctx.fill();ctx.stroke()
@@ -853,6 +864,7 @@ function roadScene(){
  drawTurns();
  for(let c of [...cars].sort((a,b)=>a.y-b.y))if(Math.abs(c.x-x)*z<W&&Math.abs(c.y-y)*z<H)renderEvent(c);
  actor(6,homeX+52+Math.sin(time*2)*23,homeY+18,51+Math.sin(time*6)*2,Math.cos(time*2)>0);
+ if(nav.left<430)grin(homeX+45,homeY-68,12);
  const goal=along(nav.route,109),angle=Math.atan2(goal[1]-y,goal[0]-x);
  if(!warning&&!turnOptions().length)arrow(x+Math.cos(angle)*71,y+Math.sin(angle)*71-9,angle);
  if(hold||lane){
@@ -968,7 +980,7 @@ function homeScene(){
  ctx.save();ctx.translate(left,offsetY);ctx.scale(z,z);ctx.drawImage(home,0,0);
  const bob=Math.sin(time*4)*3;
  if(intro){
-  bike(605,898,322,1,0);actor(6,990,875,193+bob);
+  bike(605,898,322,1,0);actor(6,990,875,193+bob);grin(976,640+bob,25);
  }else{
   const open=['arrival','hello','pet','enter','gate','escape'].includes(stage),inside=!open||stage==='gate';
   actor(5,404,824,202);
@@ -990,6 +1002,7 @@ function homeScene(){
    const f=Math.min(1,(t-NOTICE)/.22);
    ctx.save();ctx.translate(625,556);ctx.scale(f*(1+.45*Math.sin(f*Math.PI))*2.5,f*(1+.45*Math.sin(f*Math.PI))*2.5);alertSign(0,0,'!');ctx.restore()
   }
+  for(const [d,delay] of smiles){const f=(t-delay)%2.4;if(f>0){ctx.globalAlpha=1-(f/2.4)**2;grin(808+d+10*Math.sin(f*3),(done?372:646)-f*112,21+f*4)}}ctx.globalAlpha=1;
  }
  if(!intro&&(['gate','closing','talk','bye','done'].includes(stage)||stage==='enter'&&t>1.61)){
   ctx.drawImage(home,658,578,89,158,658,578,89,158);
