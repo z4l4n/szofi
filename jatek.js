@@ -461,22 +461,25 @@ function traffic(dt,speed){
 
 let herded=0,freeze=0,snacks=1,whistle=0,lastTurn=0,zone,ready=false;
 const HERDS=5,herdTo=[[540,985],[1010,925],[590,915],[945,870],[812,788]];
-function spook(text){
- const d=dog,dx=d.x-lady.x,dy=d.y-lady.y,len=Math.max(1,Math.hypot(dx,dy));
+// Rontásnál (mistake) időfutamban egy már meglévő terelés is elvész.
+function spook(text,mistake){
+ const d=dog,lost=mistake&&timed&&herded>0;if(lost){herded--;lastTurn=t}
+ if(mistake)tune(392,294);
+ const dx=d.x-lady.x,dy=d.y-lady.y,len=Math.max(1,Math.hypot(dx,dy));
  let gx=d.x+dx/len*250;if(gx<330||gx>1290)gx=d.x-Math.sign(dx||1)*250;
  d.goal=[gx,clamp(d.y+dy/len*150,880,1105)];d.flee=.42;d.calm=1.5;readyT=0;ready=false;
- play(720,.09,0,.07);play(960,.12,.09,.07);message(text,1.3)
+ play(720,.09,0,.07);play(960,.12,.09,.07);message(text+(lost?' −1 terelés':''),1.5)
 }
 function targetDog(){
  const d=dog;
  let dx=d.x-811,dy=d.y-753,len=Math.max(1,Math.hypot(dx,dy));
- const size=(timed?88-herded*5:108-herded*4)+Math.min(24,Math.max(0,t-lastTurn-12)*2);
+ const size=(timed?70-herded*4:78-herded*4)+Math.min(18,Math.max(0,t-lastTurn-18)*1.5);
  zone=[clamp(d.x+dx/len*161,252,1315),clamp(d.y+dy/len*154,862,1154),size];
  ready=Math.hypot(lady.x-zone[0],lady.y-zone[1])<size&&d.run<=0&&d.flee<=0&&whistle<=0&&herded<HERDS
 }
 function callDog(){
  if(stage!=='chase'||paused||dog.run>0||dog.flee>0||whistle>0)return;
- if(!ready){if(freeze>0)message('Előbb kerülj a körbe!',1.2);else spook('Rossz helyről szóltál, elugrott!');return}
+ if(!ready){if(freeze>0)message('Előbb kerülj a körbe!',1.2);else spook('Rossz helyről szóltál, elugrott!',true);return}
  herded++;freeze=0;dog.sniff=0;lastTurn=t;dog.run=1;dog.from=[dog.x,dog.y];
  dog.to=herdTo[herded-1];readyT=0;
  whistle=.55;walkTo=null;ready=false;tune(587,784,880);
@@ -517,14 +520,20 @@ function chaseUpdate(dt){
  }else if(d.flee>0){
   d.flee-=dt;const q=620*dt;d.x+=clamp(d.goal[0]-d.x,-q,q);d.y+=clamp(d.goal[1]-d.y,-q,q)
  }else if(!freeze){
+  // Kiszámíthatatlan: időnként megfordul, vagy hirtelen elcselez.
+  d.trick=(d.trick??1.6)-dt;
+  if(d.trick<=0&&readyT<=0){
+   d.trick=(timed?1.1:1.6)+Math.random()*1.6;d.way=-(d.way||1);
+   if(Math.random()<(timed?.5:.4)){d.goal=[clamp(d.x+(Math.random()<.5?-1:1)*(130+Math.random()*90),330,1290),clamp(d.y+(Math.random()-.5)*190,880,1105)];d.flee=.3;play(820,.06,0,.04)}
+  }
   const phase=t-lastTurn;
-  const speed=(timed?1:.66)*(phase>16?.75:1);
-  d.dx+=dt*speed*(1.75+herded*.3);
+  const speed=(timed?1:.88)*(phase>16?.75:1);
+  d.dx+=dt*speed*(2.1+herded*.28)*(d.way||1);
   d.sniff=Math.cos(d.dx*1.4)<-.88?1:0;
   if(!d.sniff){
    const center=[1010,540,1000,600,940][herded];
    const tx=center+155*Math.sin(d.dx)+29*Math.cos(d.dx*2.7),ty=1019-herded*34+52*Math.cos(1.48*d.dx);
-   const v=(timed?250:165)*dt;
+   const v=(timed?320:275)*dt;
    d.x+=clamp(tx-d.x,-v,v);d.y+=clamp(ty-d.y,-v,v)
   }
  }
@@ -532,7 +541,7 @@ function chaseUpdate(dt){
  lure=freeze>0;called=0;d.calm-=dt;targetDog();
  readyT=ready?readyT+dt:0;
  if(d.run<=0&&d.flee<=0&&!freeze){
-  if(readyT>(timed?.95:1.7))spook('Későn szóltál, Szofi elugrott!');
+  if(readyT>(timed?.7:1.2))spook('Későn szóltál, Szofi elugrott!',true);
   else if(!ready&&d.calm<=0&&Math.hypot(p.x-d.x,(p.y-d.y)*1.5)<105)spook('Túl közel mentél, elugrott!')
  }
  chaseHud()
