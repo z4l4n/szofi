@@ -7,19 +7,38 @@ function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2)
 addEventListener('resize',resize);resize()
 function refreshSound(){$('sound').innerHTML=icon('M2 9H6L12 4V20L6 15H2Z '+(mute?'M15 8L17 7L19 10L21 7L23 8L20 12L23 16L21 17L19 14L17 17L15 16L18 12Z':'M15 8Q20 12 15 16L14 14Q17 12 14 10ZM18 4Q27 12 18 20L17 18Q24 12 17 6Z'));$('sound').ariaLabel=mute?'Hang bekapcsolása':'Némítás'}
 refreshSound()
-function wake(){try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume()}catch{}}
+let master;
+function wake(){
+ try{
+  if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();master=audio.createGain();master.gain.value=mute?0:1;master.connect(audio.destination);music.start(audio,master)}
+  if(audio.state==='suspended')audio.resume()
+ }catch{}
+}
+for(const type of ['pointerdown','pointerup','keydown'])addEventListener(type,wake,true);
+// Minden gombnyomás a pentaton skála következő hangján pukkan, így kis dallam lesz belőle.
+const popNotes=[523,659,784,880,1047,880,784,659];let popIndex=0;
+function pop(){
+ if(!audio||mute)return;
+ const at=audio.currentTime,f=popNotes[popIndex++%popNotes.length];
+ for(const [type,from,to,delay,len,volume] of [['sine',f*.6,f,0,.15,.2],['triangle',f*2,f*2,.055,.16,.07]]){
+  const osc=audio.createOscillator(),gain=audio.createGain(),start=at+delay;osc.type=type;
+  osc.frequency.setValueAtTime(from,start);osc.frequency.exponentialRampToValueAtTime(to,start+.045);
+  gain.gain.setValueAtTime(.001,start);gain.gain.exponentialRampToValueAtTime(volume,start+.01);gain.gain.exponentialRampToValueAtTime(.0001,start+len);
+  osc.connect(gain);gain.connect(master);osc.start(start);osc.stop(start+len+.02)
+ }
+}
 function play(freq=600,len=.16,delay=0,volume=.05){
  if(!audio||mute||paused)return;
  let at=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain();osc.type='triangle';osc.frequency.value=freq;gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(volume,at+.012);gain.gain.exponentialRampToValueAtTime(.0001,at+len);
- osc.connect(gain);gain.connect(audio.destination);osc.start(at);osc.stop(at+len+.01)
+ osc.connect(gain);gain.connect(master);osc.start(at);osc.stop(at+len+.01)
 }
 function tune(...notes){notes.forEach((f,i)=>play(f,.42,i*.125))}
-$('sound').onclick=()=>{wake();mute=!mute;refreshSound();play()}
+$('sound').onclick=()=>{wake();mute=!mute;if(master)master.gain.value=mute?0:1;refreshSound();pop()}
 const show=(id,b)=>$(id).hidden=!b;
 function release(){joy=[0,0];stick=null;tap=null;hold=false;keys.clear();knob.style.transform='';pedal.classList.remove('held')}
-function pause(on){if(['load','intro','done'].includes(stage)||expired)return;$('guide').textContent=stage==='ride'?'Tekerés és fék egy koppintásra vagy szóközzel. A nyilakkal válts oldalt, WASD-vel vagy a karral tekerj szabadon! Minden hiba egy szív. A cicánál fékezz, a kocsi elől térj ki! A három csillagért érj oda 40 mp alatt, kerülj ki 8 akadályt sorban és őrizd meg mindhárom szíved!':stage==='chase'?'Sétálj a karral, a nyilakkal vagy koppintással. Állj a mozgó körbe Szofi mögött. Amikor zöldre vált, nyomd meg a Terelés gombot vagy az E-t! A virsli néhány másodpercre megállítja Szofit.':'A sárga gombbal vagy a szóközzel folytathatod.';paused=on;show('pauseBox',on);release()}
-$('pause').onclick=()=>pause(true);$('resume').onclick=()=>pause(false);$('restart').onclick=()=>{pause(false);go('intro')};
-addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)})
+function pause(on){if(['load','intro','done'].includes(stage)||expired)return;$('guide').textContent=stage==='ride'?'Tekerés és fék egy koppintásra vagy szóközzel. A nyilakkal válts oldalt, WASD-vel vagy a karral tekerj szabadon! Minden hiba egy szív. A cicánál fékezz, a szembejövő kocsik elől térj ki! A három csillagért érj oda '+LIMIT+' mp alatt, kerülj ki 8 akadályt sorban és őrizd meg mindhárom szíved!':stage==='chase'?'Sétálj a karral, a nyilakkal vagy koppintással. Kerülj a mozgó körbe Szofi mögött, de ne menj túl közel hozzá, mert elugrik! Amikor a kör zöldre vált, gyorsan nyomd meg a Terelés gombot vagy az E-t! A virsli egy pillanatra megállítja Szofit, de kevés van belőle.':'A sárga gombbal vagy a szóközzel folytathatod.';paused=on;music.quiet(on);show('pauseBox',on);release()}
+$('pause').onclick=()=>{pop();pause(true)};$('resume').onclick=()=>{pop();pause(false)};$('restart').onclick=()=>{pop();pause(false);go('intro')};
+addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden){pause(true);audio?.suspend()}else audio?.resume()})
 
 let atlas,nav,events,warning,elapsed,escapes,saves,slow,notice,until,autoWait;
 let lady,dog,walkTo,lure,called,gateLimit,walkTransform;
@@ -31,13 +50,14 @@ function go(next){
  const intro=next==='intro',ride=next==='ride',finish=next==='done',chase=next==='chase',moving=chase||ride;
  show('title',intro);show('task',moving||next==='gate');show('pause',!intro&&!finish);
  show('ride',moving);show('help',moving);show('shade',!moving);
- show('lanes',ride);show('score',ride);show('easy',intro);show('timeout',false);expired=false;
- pedal.classList.remove('braking');$('task').classList.remove('hit');show('call',chase);call.disabled=false;pedal.disabled=false;pedal.textContent=ride?'Tekerés':'Virsli 🌭';
+ show('lives',ride);show('lanes',ride);show('score',ride);show('easy',intro);show('timeout',false);expired=false;
+ pedal.classList.remove('braking');$('task').classList.remove('hit');action.style.background='';
+ music.song(ride?'bringa':chase||['enter','gate','escape'].includes(next)?'fogocska':'haza');music.rush(next==='gate'?1.3:1);music.quiet(false);show('call',chase);call.disabled=false;pedal.disabled=false;pedal.textContent=ride?'Tekerés':'Virsli 🌭';
  show('action',!moving&&!['arrival','enter','escape','closing'].includes(next));
  $('bottom').classList.toggle('talking',!intro&&!moving);$('task').classList.toggle('danger',next==='gate');
  show('dialog',!intro&&!moving);dialog.classList.toggle('results',finish);
  const lines={
- intro:['','','Időfutam · 40 mp'],
+ intro:['','','Időfutam · '+LIMIT+' mp'],
  arrival:['','Szofi?! Hát te hogy kerültél ki?'],
  hello:['A kapu előtt','Szofi, te kis csavargó! Gyere ide!','Megsimogatom'],
  pet:['Szofi','Vau! Vau! Még egy kis fogócska?','Gyere be, kincsem!'],
@@ -52,22 +72,22 @@ function go(next){
  if(lines[next]){let [speaker,text,label]=lines[next];dialog.innerHTML=(speaker?'<small>'+speaker+'</small>':'')+text;action.textContent=label||''}
  if(ride){
   x=startX;y=startY;dir=1;elapsed=dist=escapes=saves=slow=autoWait=0;
-  raceTime=0;started=false;streak=record=mistakes=0;lives=3;hitT=0;hold=false;lane=offset=0;vertical=false;lookX=lookY=0;bikeX=x;bikeY=y;boundary=0;
+  raceTime=0;started=false;streak=record=mistakes=0;lives=3;hitT=safe=0;snacks=timed?1:2;cars=[];nextCar=1.1;hold=false;lane=offset=0;vertical=false;lookX=lookY=0;bikeX=x;bikeY=y;boundary=0;
   events=hazards();nav=navigation(x,y);warning=null;
-  tune(523,659,784);rideHud()
+  rideHud();heartIntro()
  }
  if(chase){
-  lady={x:650,y:930,face:1};dog={x:946,y:998,face:1,sniff:0,run:0,dx:0,dy:0};ready=false;herded=0;freeze=0;snacks=timed?1:3;whistle=0;lastTurn=0;targetDog();
-  walkTo=null;lure=false;called=0;message('Állj a sárga körbe! Amikor zöld, nyomd meg a Terelést!',4);chaseHud()
+  lady={x:650,y:930,face:1};dog={x:946,y:998,face:1,sniff:0,run:0,dx:0,dy:0,flee:0,calm:0};ready=false;readyT=0;herded=0;freeze=0;whistle=0;lastTurn=0;targetDog();
+  walkTo=null;lure=false;called=0;message('Kerülj a sárga körbe! Amikor zöld, gyorsan nyomd meg a Terelést!',4);chaseHud()
  }
  if(next==='pet'||finish){tune(523,659,784,1047);for(let i=0;i<14;i++)hearts.push([Math.random()*180-90,Math.random()*1.7])}
- if(next==='gate'){gateLimit=(timed?3.5:6)+escapes*2;gateHud()}
+ if(next==='gate'){gateLimit=(timed?2.4:3.6)+Math.min(escapes,3)*.4;gateHud()}
  if(next==='closing'){play(230,.17);play(154,.14,.12)}
  if(next==='talk')tune(660,880);
  if(next==='arrival')tune(784,659);
  if(next==='escape'){escapes++;tune(440,349,294)}
  if(finish){
-  const stars=Number(timed&&raceTime<=40)+Number(record>=8)+Number(lives===3);
+  const stars=Number(timed&&raceTime<=LIMIT)+Number(record>=8)+Number(lives===3);
   const stats=[['Bicikliút',raceTime.toFixed(1)+' mp'],['Hibátlan sorozat',record+' db'],['Megmaradt szívek',lives+' / 3'],['Újabb szökések',escapes],['Idegösszeomlások',escapes+mistakes],['Szofi boldogsága','100% ♥']];
   dialog.innerHTML+='<div id="report"><div>Csillagok <b class="stars">'+'★'.repeat(stars)+'☆'.repeat(3-stars)+'</b></div>'+stats.map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+'</div>'
  }
@@ -75,14 +95,14 @@ function go(next){
 function interact(){
  wake();if(paused||expired)return;if(stage==='intro')timed=true;
  const next={intro:'ride',hello:'pet',pet:'chase',gate:'closing',talk:'bye',bye:'done',done:'ride'}[stage];
- if(next){play(660);go(next)}
+ if(next){pop();go(next)}
 }
 action.onclick=interact;
 call.onclick=callDog;
 pedal.onclick=()=>stage==='chase'?sausage():toggleRide();
-$('easy').onclick=()=>{wake();timed=false;go('ride')};
-$('retry').onclick=()=>{go('ride')};
-$('practice').onclick=()=>{if(lives===0){if(!timed){go('intro');return}timed=false;go('ride');return}timed=false;expired=false;show('timeout',false);hold=true;rideHud()};
+$('easy').onclick=()=>{wake();pop();timed=false;go('ride')};
+$('retry').onclick=()=>{pop();go('ride')};
+$('practice').onclick=()=>{pop();if(lives===0){if(!timed){go('intro');return}timed=false;go('ride');return}timed=false;expired=false;music.quiet(false);show('timeout',false);hold=true;rideHud()};
 $('minus').onclick=()=>steerLane(-1);$('plus').onclick=()=>steerLane(1);
 function bindHold(el,down,move,up){
  el.addEventListener('pointerdown',e=>{if(paused||expired||(stage!=='ride'&&(stage!=='chase'||el===pedal)))return;e.preventDefault();el.setPointerCapture(e.pointerId);down(e)});
@@ -136,7 +156,8 @@ function meter(name,hint,f){
 }
 function gateHud(){
  const left=gateLimit-t;
- meter('Kiskapu',Math.ceil(left)+' mp van hátra',left/gateLimit)
+ meter('Kiskapu','Gyorsan, csukd be!',left/gateLimit);
+ const p=clamp(left/gateLimit*100,0,100);action.style.background='linear-gradient(90deg,'+(p<38?'#ff8d62':'#ffcf53')+' '+p+'%,#b98a4a '+p+'%)'
 }
 function update(dt){
  if(expired)return;time+=dt;t+=dt;
@@ -146,7 +167,8 @@ function update(dt){
  else if(stage==='arrival'&&t>1.3)go('hello');
  else if(stage==='enter'&&t>1.8)go('gate');
  else if(stage==='gate'){
-  if(Math.ceil(gateLimit-t)!==Math.ceil(gateLimit-t+dt))play(520,.16);
+  const beat=s=>Math.ceil((gateLimit-s)*2.5);
+  if(beat(t)!==beat(t-dt))play(880-beat(t)*45,.09,0,.08);
   if(t>gateLimit)go('escape');else gateHud()
  }
  else if(stage==='escape'&&t>1.45)go('chase');
@@ -154,6 +176,8 @@ function update(dt){
 }
 
 
+const LIMIT=28;
+let cars=[],nextCar=0,safe=0,readyT=0;
 let timed=true,expired=false,raceTime,started,lives,streak,record,mistakes,hitT,boundary;
 let lane,offset,vertical,bikeX,bikeY,lookX=0,lookY=0;
 function hazards(){
@@ -169,26 +193,26 @@ function hazards(){
  }
  add('bolt-sz',[.61,'gödör',-1]);
  add('sz-alk',[.24,'víz',1],[.75,'auto',-1]);
- add('alk-bem',[.25,'kocsi',1],[.52,'gödör',-1],[.86,'cica']);
- add('bem-kl',[.17,'auto',1],[.42,'víz',-1],[.71,'kocsi',1],[.89,'gödör',-1]);
- add('kl-k1',[.095,'víz',1],[.24,'auto',1],[.4,'cica'],[.56,'gödör',-1],[.72,'kocsi',1],[.9,'víz',-1]);
+ add('alk-bem',[.52,'gödör',-1],[.86,'cica']);
+ add('bem-kl',[.17,'auto',1],[.42,'víz',-1],[.89,'gödör',-1]);
+ add('kl-k1',[.095,'víz',1],[.24,'auto',1],[.4,'cica'],[.56,'gödör',-1],[.9,'víz',-1]);
  add('k1-mu',[.31,'gödör',1],[.77,'auto',-1]);
- add('bolt-m1',[.18,'víz',1],[.38,'kocsi',-1],[.62,'gödör',1],[.86,'auto',-1]);
- add('m1-m2',[.13,'cica'],[.33,'auto',1],[.5,'víz',-1],[.72,'kocsi',1],[.87,'gödör',-1]);
- add('m2-s2',[.29,'gödör',1],[.7,'víz',-1]);add('s2-a2',[.54,'kocsi',1]);
- add('a2-b2',[.19,'víz',-1],[.49,'cica'],[.79,'auto',1]);add('b2-bend',[.18,'gödör',-1],[.54,'kocsi',1],[.81,'víz',-1]);
+ add('bolt-m1',[.18,'víz',1],[.62,'gödör',1],[.86,'auto',-1]);
+ add('m1-m2',[.13,'cica'],[.33,'auto',1],[.5,'víz',-1],[.87,'gödör',-1]);
+ add('m2-s2',[.29,'gödör',1],[.7,'víz',-1]);add('s2-a2');
+ add('a2-b2',[.19,'víz',-1],[.49,'cica'],[.79,'auto',1]);add('b2-bend',[.18,'gödör',-1],[.81,'víz',-1]);
  add('haza-k3',[.51,'gödör',1]);
  add('bem-b1',[.1,'víz',1],[.27,'gödör',-1],[.43,'cica'],[.61,'auto',1],[.8,'víz',-1],[.92,'gödör',1]);
  add('b1-b2',[.18,'gödör',-1],[.44,'cica'],[.8,'víz',1]);add('b1-k1',[.2,'gödör',1],[.47,'auto',-1],[.79,'víz',1]);
  for(let id of ['sz-s1','s1-s2','alk-a1','a1-a2','ga-g1']){
-  add(id,[.14,'gödör',1],[.34,'víz',-1],[.59,id==='alk-a1'?'kocsi':'cica',id==='alk-a1'?1:0],[.83,'auto',1])
+  add(id,[.14,'gödör',1],[.34,'víz',-1],[.59,id==='alk-a1'?'gödör':'cica',id==='alk-a1'?1:0],[.83,'auto',1])
  }
  add('mu-g4',[.2,'víz',1],[.5,'gödör',-1],[.78,'víz',1]);add('k1-g0',[.23,'gödör',-1],[.66,'auto',1]);
- add('kl-ga',[.35,'kocsi',1],[.6,'cica'],[.84,'víz',-1]);
+ add('kl-ga',[.6,'cica'],[.84,'víz',-1]);
  add('m1-s1',[.55,'auto',1]);add('s1-a1',[.4,'víz',-1]);add('a1-p',[.47,'gödör',1]);add('j2-b1',[.49,'cica']);
  add('g1-g2',[.44,'víz',-1]);
  // A következő körben változhat a szabad oldal.
- for(const e of all.slice(3))if(e.side&&e.type!=='kocsi'&&Math.random()<.25){
+ for(const e of all.slice(3))if(e.side&&Math.random()<.25){
   const shift=-e.side*e.road.w*.36;e.side*=-1;
   if(e.vert)e.x+=shift;else e.y+=shift
  }
@@ -196,17 +220,31 @@ function hazards(){
 }
 function toggleRide(){
  if(stage!=='ride'||paused||expired)return;
- wake();hold=!hold;started=true;tap=null;play(hold?670:310,.12);
+ wake();hold=!hold;started=true;tap=null;pop();
  if(!hold)message('Fék! Induláshoz újra Tekerés.',1.1);else until=0;
  rideHud()
 }
 function steerLane(side){
  if(stage!=='ride'||paused||expired)return;
- lane=side;play(side<0?472:520,.1,0,.03)
+ lane=side;pop()
+}
+// A három szív nagyban, középen jelenik meg, aztán felrepül a helyére.
+function heartIntro(){
+ tune(523,659,784);
+ for(let i=0;i<3;i++){
+  const el=$('heart'+i);if(!el.animate)return;
+  const r=el.getBoundingClientRect(),size=Math.min(W*.22,H*.24,170);
+  const move='translate('+(W/2+(i-1)*size*1.16-r.x-r.width/2)+'px,'+(H*.4-r.y-r.height/2)+'px) ',k=size/r.width;
+  el.animate([
+   {transform:move+'scale(0)',easing:'ease-out'},{transform:move+'scale('+k*1.2+')',offset:.13},{transform:move+'scale('+k+')',offset:.2},
+   {transform:move+'scale('+k+')',offset:.36},{transform:move+'scale('+k*1.12+')',offset:.43},{transform:move+'scale('+k+')',offset:.5,easing:'cubic-bezier(.6,0,.3,1)'},
+   {transform:'none'}
+  ],{duration:2000,delay:i*130,fill:'backwards'})
+ }
 }
 function endRace(noLife){
- expired=true;release();tune(392,330,262);rideHud();$('modeTitle').textContent=timed?'Időfutam':'Gyakorlás';
- $('reason').textContent=noLife?'Elfogyott a három szíved!':'Lejárt a 40 másodperc!';
+ expired=true;release();music.quiet(true);tune(392,330,262);rideHud();$('modeTitle').textContent=timed?'Időfutam':'Gyakorlás';
+ $('reason').textContent=noLife?'Elfogyott a három szíved!':'Lejárt a '+LIMIT+' másodperc!';
  $('advice').textContent='Legjobb sorozatod '+record+'. '+(noLife?'Válts a szabad oldalra a nyilakkal, a cicánál fékezz!':'Próbáld újra vagy tekerj tovább óra nélkül!');
  $('retry').textContent=timed?'Újra a bolttól':'Újabb gyakorlás';
  $('practice').textContent=noLife?(timed?'Gyakorlás óra nélkül':'Vissza a főmenübe'):'Folytatás óra nélkül';
@@ -217,13 +255,13 @@ function success(){
  if(streak%4===0){message(streak+' hibátlan egymás után!',.82);tune(660,880)}
 }
 function crash(e){
- e.done=true;streak=0;mistakes++;lives--;slow=.42;hitT=.56;
+ e.done=true;streak=0;mistakes++;lives--;slow=.42;hitT=.56;safe=1.1;
  play(158,.23);play(92,.32,.085);
  message(({gödör:'Kátyú',víz:'Pocsolya',auto:'Parkoló autó',kocsi:'Szemből jövő autó',cica:'Késői fékezés'})[e.type]+'  −1 ♥',.84);
  if(lives<=0)endRace(true)
 }
 function camera(){
- let z=clamp(Math.min(W/502,H/526),.5,1.44);
+ let z=clamp(Math.min(W/560,H/560),.5,1.44);
  const start=Math.max(0,1-Math.hypot(x-startX,y-startY)/340);
  return {z,cx:W*.5-Math.min(W*.25,148*z)*start-lookX*W*.13*(1-start),cy:H*.46-lookY*H*.105}
 }
@@ -236,11 +274,13 @@ function rideHud(){
  }
  if(hitT>0)hint=notice;
  meter(dist<75?'Péksarok ABC':nav.road.name,hint,1-nav.left/cost.bolt);
- $('clock').textContent=timed?Math.ceil(Math.max(0,40-raceTime))+' mp':Math.floor(raceTime)+' mp';
- $('lives').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives);
+ $('clock').textContent=timed?Math.ceil(Math.max(0,LIMIT-raceTime))+' mp':Math.floor(raceTime)+' mp';
+ for(let i=0;i<3;i++)$('heart'+i).classList.toggle('lost',i>=lives);
+ $('lives').classList.toggle('last',lives===1);
+ const late=timed&&raceTime<LIMIT&&raceTime>=LIMIT-8;music.rush(late?1.14:1);
  $('chain').textContent='★ '+streak;
  $('task').classList.toggle('hit',hitT>0);
- $('clock').classList.toggle('late',timed&&raceTime<40&&raceTime>=30);
+ $('clock').classList.toggle('late',late);
  const arrows=vertical?['←','→']:['↑','↓'],labels=vertical?['Balra','Jobbra']:['Felfelé','Lefelé'];
  for(let i=0;i<2;i++){
   const el=$(i?'plus':'minus');
@@ -259,12 +299,12 @@ function rideHud(){
 function rideUpdate(dt){
  let ox=x,oy=y,[dx,dy]=direction(),{cx,cy}=camera();
  if(tap){dx=tap[0]-cx;dy=tap[1]-cy;let a=Math.hypot(dx,dy);if(a<12)dx=dy=0;else{dx/=a;dy/=a}}
- slow-=dt;autoWait-=dt;hitT-=dt;boundary-=dt;
+ slow-=dt;safe-=dt;autoWait-=dt;hitT-=dt;boundary-=dt;
  const manual=Math.hypot(dx,dy)>.12;
  if(manual){started=true;hold=false;lane=0}
  if(started)raceTime+=dt;
- if(timed&&raceTime>=40){endRace(false);return}
- const speed=timed?193+Math.min(streak,8)*4:146;
+ if(timed&&raceTime>=LIMIT){endRace(false);return}
+ const speed=timed?255+Math.min(streak,8)*5:190;
  const step=dt*(slow>0?speed*.53:speed);
  if(autoWait<=0){
   if(manual){
@@ -296,44 +336,28 @@ function rideUpdate(dt){
  if(n.d<n.road.w/2){[bikeX,bikeY]=offPoint}else{bikeX=x;bikeY=y}
  lookX+=((dir===1?1:dir===3?-1:0)-lookX)*Math.min(1,dt*6);
  lookY+=((dir===0?1:dir===2?-1:0)-lookY)*Math.min(1,dt*6);
- warning=null;let closest=Infinity;
+ warning=null;let closest=traffic(dt,speed),reach=timed?300:245;if(expired)return;
  for(let e of events){
-  if(e.done&&e.type!=='kocsi')continue;
-  const car=e.type==='kocsi';
-  let a=e.x-x,b=e.y-y;
-  const longitudinal=a*e.u+b*e.v,side=Math.abs(b*e.u-a*e.v);
-  let ahead=Math.abs(longitudinal);
-  if(car){
-   if(!e.run&&ahead<268&&side<e.road.w*.8&&vertical===e.vert&&moved>.01&&((x-ox)*e.u+(y-oy)*e.v)*longitudinal>0){
-    const sign=-Math.sign(longitudinal);
-    e.dx=e.u*sign;e.dy=e.v*sign;e.run=.001
-   }
-   if(e.run){
-    if(e.run>345){e.done=true;continue}
-    const step=(timed?83:57)*dt;
-    e.x+=e.dx*step;e.y+=e.dy*step;e.run+=step;
-    ahead=Math.abs((e.x-x)*e.u+(e.y-y)*e.v)
-   }
-   if(e.done)continue
-  }
-  if(side>e.road.w*.79||ahead>277)continue;
+  if(e.done)continue;
+  const a=e.x-x,b=e.y-y,ahead=Math.abs(a*e.u+b*e.v),side=Math.abs(b*e.u-a*e.v);
+  if(side>e.road.w*.79||ahead>reach+60)continue;
   const cat=e.type==='cica';
   if(cat){
-   if(!e.cat&&ahead<222)e.cat=.001;
+   if(!e.cat&&ahead<reach*1.1)e.cat=.001;
    if(e.cat){
     e.cat+=dt;
     if(e.cat>=1.55){e.done=true;success();message('A cica átért! Tekerés!',.6);continue}
     if(ahead<49){autoWait=1.6-e.cat;crash(e);if(expired)return;continue}
    }
   }
-  if(ahead<closest&&ahead<(car?268:221)&&(e.vert===vertical||ahead<95)){warning=e;closest=ahead}
+  if(ahead<closest&&ahead<(cat?reach*1.1:reach)&&(e.vert===vertical||ahead<95)){warning=e;closest=ahead}
   if(cat)continue;
-  if(ahead<(car||e.type==='auto'?36:18)){
+  if(ahead<(e.type==='auto'?36:18)){
    // A kerekek helyzete számít, a sávváltásnak a találkozásig be kell fejeződnie.
    const cross=e.vert?bikeX-e.x:bikeY-e.y;
    e.done=true;
    if(cross*e.side < -e.road.w*.32)success();
-   else{crash(e);if(expired)return}
+   else if(safe<=0){crash(e);if(expired)return}
    if(warning===e)warning=null;
   }
  }
@@ -341,35 +365,117 @@ function rideUpdate(dt){
  rideHud()
 }
 
+// Szembejövő forgalom: a kocsik a képen kívülről érkeznek és végig az utcákon haladnak.
+const carColors=[['#d74836','#ed5a44','#ff8650','#9b302f'],['#2f7fc1','#469bdd','#83c9f5','#235a8c'],['#e2a72c','#f4c04a','#ffe08a','#a8751c'],['#3f9a63','#56b87c','#95e0ae','#2b6c45'],['#d9d5cb','#f1eee6','#ffffff','#9b978d']];
+function spawnCar(speed){
+ const {road,route}=nav,first=Object.keys(nodes).find(id=>nodes[id]===route[2]);
+ if(!first)return false;
+ const ids=[first];while(succ[ids.at(-1)])ids.push(succ[ids.at(-1)]);
+ const full=[...route];for(const id of ['k3','k2','bend']){ids.push(id);full.push(nodes[id])}
+ const {z,cx,cy}=camera(),far=q=>{const u=cx+(q[0]-x)*z,v=cy+(q[1]-y)*z;return u<-75||u>W+75||v<-75||v>H+75};
+ let s=430,total=nav.left+500;while(s<total&&!far(along(full,s)))s+=30;
+ if(s>=total)return false;
+ const at=along(full,s),pace=(timed?125:90)+Math.random()*22;
+ // Ahol összetalálkozunk, ott legyen szabad oldal.
+ const d=s*speed/(speed+pace),m=along(full,d),n=along(full,d+12),vert=Math.abs(m[1]-n[1])>Math.abs(m[0]-n[0]);
+ // Sarok után közvetlenül nincs idő sávot váltani, ott ne jöjjön szembe senki.
+ const p=along(full,Math.max(0,d-330)),q=along(full,Math.max(0,d-330)+12);
+ if(Math.abs(p[1]-q[1])>Math.abs(p[0]-q[0])!==vert)return false;
+ const busy=events.filter(e=>!e.done&&Math.hypot(e.x-m[0],e.y-m[1])<145);
+ if(busy.some(e=>!e.side||e.type==='auto'))return false;
+ const sideOf=k=>k*(vert?-Math.sign(m[1]-n[1]):Math.sign(m[0]-n[0]));
+ let k=Math.random()<.62?1:-1;
+ if(busy.some(e=>e.side!==sideOf(k)))k*=-1;
+ if(busy.some(e=>e.side!==sideOf(k)))return false;
+ let left=s,i=1;while(i<full.length-1&&left>distance(full[i-1],full[i])){left-=distance(full[i-1],full[i]);i++}
+ const goals=ids.slice(0,Math.max(0,i-2)).reverse();goals.push(road.a===first?road.b:road.a);
+ const c={type:'kocsi',at,goals,from:ids[Math.max(0,i-2)],k,pace,u:0,v:0,ox:0,oy:0,x:at[0],y:at[1],colors:carColors[Math.floor(Math.random()*carColors.length)],done:false,near:Infinity};
+ driveCar(c,.001);c.ox=c.tx;c.oy=c.ty;driveCar(c,.001);cars.push(c);return true
+}
+function driveCar(c,dt){
+ let left=c.pace*dt;
+ const parked=events.find(e=>{
+  if(e.type!=='auto')return false;
+  const a=(e.x-c.at[0])*c.u+(e.y-c.at[1])*c.v,b=Math.abs((e.y-c.at[1])*c.u-(e.x-c.at[0])*c.v);
+  return a>-70&&a<135&&b<50&&e.side===Math.sign(e.vert?-c.v*c.k:c.u*c.k)
+ });
+ // Parkoló autót kikerül, de ha épp ott tekersz, előreenged.
+ const waits=parked&&!c.done&&Math.hypot(x-parked.x,y-parked.y)<330&&(parked.x-c.at[0])*c.u+(parked.y-c.at[1])*c.v>62;
+ if(waits)left=0;
+ while(left>0){
+  const goal=nodes[c.goals[0]],d=distance(c.at,goal);
+  if(d>left){c.u=(goal[0]-c.at[0])/d;c.v=(goal[1]-c.at[1])/d;c.at=[c.at[0]+c.u*left,c.at[1]+c.v*left];break}
+  left-=d;c.at=[...goal];const here=c.goals.shift();
+  if(!c.goals.length){
+   const ways=streets.filter(r=>r.a===here||r.b===here).map(r=>r.a===here?r.b:r.a),on=ways.filter(id=>id!==c.from);
+   const list=on.length?on:ways;c.goals.push(list[Math.floor(Math.random()*list.length)])
+  }
+  c.from=here
+ }
+ c.w=nearest(...c.at).road.w;c.vert=Math.abs(c.v)>Math.abs(c.u);
+ const k=(parked&&!waits?-c.k:c.k)*c.w*.25;c.tx=-c.v*k;c.ty=c.u*k;
+ const f=Math.min(1,dt*7);c.ox+=(c.tx-c.ox)*f;c.oy+=(c.ty-c.oy)*f;
+ c.x=c.at[0]+c.ox;c.y=c.at[1]+c.oy;c.side=Math.sign(c.vert?c.ox:c.oy)
+}
+function traffic(dt,speed){
+ let closest=Infinity;
+ if(started){nextCar-=dt;if(nextCar<=0)nextCar=spawnCar(speed)?(timed?1.9+Math.random()*1.1:3.4+Math.random()*1.6):.2}
+ for(const c of cars){
+  driveCar(c,dt);
+  const rx=c.x-bikeX,ry=c.y-bikeY,d=Math.hypot(c.x-x,c.y-y);
+  // Pozitív, amíg a kocsi még felém tart.
+  c.ahead=-((c.x-x)*c.u+(c.y-y)*c.v);c.same=c.vert===vertical&&Math.abs((c.at[1]-y)*c.u-(c.at[0]-x)*c.v)<c.w*.6;
+  if(c.done)continue;
+  c.near=Math.min(c.near,d);
+  if(Math.abs(rx*c.u+ry*c.v)<42&&Math.abs(ry*c.u-rx*c.v)<c.w*.36){
+   if(safe<=0){crash(c);if(expired)return closest}
+   c.done=true;continue
+  }
+  if(c.ahead<-58){c.done=true;if(c.near<130)success();continue}
+  if(!c.same||c.ahead<-20)continue;
+  if(!c.horn&&c.ahead<560){c.horn=true;play(392,.2,0,.045);play(494,.2,0,.045);play(392,.3,.24,.045);play(494,.3,.24,.045)}
+  if(c.ahead<440&&c.ahead*.62<closest){closest=c.ahead*.62;warning=c}
+ }
+ cars=cars.filter(c=>Math.hypot(c.x-x,c.y-y)<2100);
+ return closest
+}
+
 let herded=0,freeze=0,snacks=1,whistle=0,lastTurn=0,zone,ready=false;
+const HERDS=5,herdTo=[[540,985],[1010,925],[590,915],[945,870],[812,788]];
+function spook(text){
+ const d=dog,dx=d.x-lady.x,dy=d.y-lady.y,len=Math.max(1,Math.hypot(dx,dy));
+ let gx=d.x+dx/len*250;if(gx<330||gx>1290)gx=d.x-Math.sign(dx||1)*250;
+ d.goal=[gx,clamp(d.y+dy/len*150,880,1105)];d.flee=.42;d.calm=1.5;readyT=0;ready=false;
+ play(720,.09,0,.07);play(960,.12,.09,.07);message(text,1.3)
+}
 function targetDog(){
  const d=dog;
  let dx=d.x-811,dy=d.y-753,len=Math.max(1,Math.hypot(dx,dy));
- const size=(timed?101-herded*9:123)+Math.min(43,Math.max(0,t-lastTurn-8)*3);
+ const size=(timed?88-herded*5:108-herded*4)+Math.min(24,Math.max(0,t-lastTurn-12)*2);
  zone=[clamp(d.x+dx/len*161,252,1315),clamp(d.y+dy/len*154,862,1154),size];
- ready=Math.hypot(lady.x-zone[0],lady.y-zone[1])<size&&d.run<=0&&whistle<=0&&herded<3
+ ready=Math.hypot(lady.x-zone[0],lady.y-zone[1])<size&&d.run<=0&&d.flee<=0&&whistle<=0&&herded<HERDS
 }
 function callDog(){
- if(stage!=='chase'||paused||dog.run>0||whistle>0)return;
- if(!ready){message('Állj a körbe Szofi mögött!',1.2);play(240);return}
+ if(stage!=='chase'||paused||dog.run>0||dog.flee>0||whistle>0)return;
+ if(!ready){if(freeze>0)message('Előbb kerülj a körbe!',1.2);else spook('Rossz helyről szóltál, elugrott!');return}
  herded++;freeze=0;dog.sniff=0;lastTurn=t;dog.run=1;dog.from=[dog.x,dog.y];
- dog.to=herded===3?[812,788]:[herded===1?492:1010,herded===1?954:865];
+ dog.to=herdTo[herded-1];readyT=0;
  whistle=.55;walkTo=null;ready=false;tune(587,784,880);
- message(['','Szép volt! Most a másik oldalról!','Még egy terelés!','Futás a kapuhoz!'][herded],1.3);
+ message(['','Szép volt! Most a másik oldalról!','Ügyes! Jöhet a harmadik!','Már közel a kapu!','Még egy utolsó terelés!','Futás a kapuhoz!'][herded],1.3);
  chaseHud()
 }
 function sausage(){
- if(stage!=='chase'||paused||dog.run>0||freeze>0||snacks<=0)return;
- snacks--;freeze=3.1;tune(784,659);message('Szofi megállt. Most kerülj mögé!',2.3)
+ if(stage!=='chase'||paused||dog.run>0||dog.flee>0||freeze>0||snacks<=0)return;
+ snacks--;freeze=1.9;tune(784,659);message('Szofi megállt. Gyorsan mögé!',1.8)
 }
 function chaseHud(){
- meter('Terelés  '+herded+' / 3',ready?'Most! Szólj Szofinak!':dog.run>0?'Fut a kapu felé!':freeze>0?'Megállt a virsliért!':'Kerülj Szofi mögé!',herded/3);
+ meter('Terelés  '+herded+' / '+HERDS,ready?'Most! Szólj Szofinak!':dog.run>0?'Fut a kapu felé!':freeze>0?'Megállt a virsliért!':'Kerülj Szofi mögé!',herded/HERDS);
  call.disabled=dog.run>0||whistle>0;call.textContent=ready?'Terelés!':'Terelés';call.classList.toggle('ready',ready);
- pedal.textContent=freeze>0?'Virsli · '+Math.ceil(freeze)+' mp':'Virsli × '+snacks;
+ pedal.textContent=freeze>0?'Virsli · '+Math.ceil(freeze)+' mp':snacks?'Virsli × '+snacks:'Nincs több virsli';
  pedal.disabled=snacks===0||freeze>0||dog.run>0;
  help.classList.toggle('urgent',false);
  help.textContent=ready?'Jó helyen vagy! Nyomd meg a Terelést!':time<until?notice:
- 'Koppints a sárga körbe, majd terelj, amikor zöldre vált!'
+ 'Kerüld meg Szofit, és terelj, amikor a kör zöldre vált!'
 }
 
 function chaseUpdate(dt){
@@ -388,21 +494,29 @@ function chaseUpdate(dt){
   d.run=Math.max(0,d.run-dt*1.12);
   [d.x,d.y]=mix(d.from,d.to,1-d.run);
   d.y-=Math.sin(d.run*Math.PI)*51;
-  if(!d.run&&herded===3){go('enter');return}
+  if(!d.run&&herded===HERDS){go('enter');return}
+ }else if(d.flee>0){
+  d.flee-=dt;const q=620*dt;d.x+=clamp(d.goal[0]-d.x,-q,q);d.y+=clamp(d.goal[1]-d.y,-q,q)
  }else if(!freeze){
   const phase=t-lastTurn;
-  const speed=(timed?1:.66)*(phase>10?.66:1);
-  d.dx+=dt*speed*(1.55+herded*.56);
-  d.sniff=Math.cos(d.dx*1.4)<-.80?1:0;
+  const speed=(timed?1:.66)*(phase>16?.75:1);
+  d.dx+=dt*speed*(1.75+herded*.3);
+  d.sniff=Math.cos(d.dx*1.4)<-.88?1:0;
   if(!d.sniff){
-   const center=[1010,547,958][herded];
-   const tx=center+155*Math.sin(d.dx)+29*Math.cos(d.dx*2.7),ty=1019-herded*62+52*Math.cos(1.48*d.dx);
-   const v=(timed?201:126)*dt;
+   const center=[1010,540,1000,600,940][herded];
+   const tx=center+155*Math.sin(d.dx)+29*Math.cos(d.dx*2.7),ty=1019-herded*34+52*Math.cos(1.48*d.dx);
+   const v=(timed?250:165)*dt;
    d.x+=clamp(tx-d.x,-v,v);d.y+=clamp(ty-d.y,-v,v)
   }
  }
  d.walk=Math.abs(d.x-old)>.25;d.face=d.walk?Math.sign(d.x-old):Math.sign(p.x-d.x);
- lure=freeze>0;called=0;targetDog();chaseHud()
+ lure=freeze>0;called=0;d.calm-=dt;targetDog();
+ readyT=ready?readyT+dt:0;
+ if(d.run<=0&&d.flee<=0&&!freeze){
+  if(readyT>(timed?.95:1.7))spook('Későn szóltál, Szofi elugrott!');
+  else if(!ready&&d.calm<=0&&Math.hypot(p.x-d.x,(p.y-d.y)*1.5)<105)spook('Túl közel mentél, elugrott!')
+ }
+ chaseHud()
 }
 function chaseScene(){
  const z=Math.min(W/1320,H/955),ox=W*.5-798*z,oy=H*(W<H?.51:.46)-865*z;
@@ -457,8 +571,8 @@ function chaseScene(){
  };
  if(dog.y>lady.y){woman();setter()}else{setter();woman()}
  ctx.restore();
- if(dog.sniff>0&&!lure&&!ready)badge(ox+dog.x*z,oy+(dog.y-222)*z,'Szimat…');
- if(!dog.walk&&!lure&&!ready&&dog.sniff<=0)badge(clamp(ox+dog.x*z,48,W-48),oy+(dog.y-222)*z,'Vau!')
+ if(dog.sniff>0&&!lure&&!ready)badge(ox+dog.x*z,oy+(dog.y-150)*z-19,'Szimat…');
+ if(!dog.walk&&!lure&&!ready&&dog.sniff<=0)badge(clamp(ox+dog.x*z,48,W-48),oy+(dog.y-150)*z-19,'Vau!')
 }
 
 function sprite(img,cell,cx,feet,h,flip=false,shadow=true){
@@ -484,6 +598,14 @@ function badge(a,b,label){
  ctx.textAlign='center';ctx.fillStyle='#fff5cf';ctx.fillText(label,a,b+5)
 }
 
+// Figyelmeztető tábla, a hegye közvetlenül a tárgy fölött van.
+function alertSign(a,b,label){
+ ctx.save();ctx.translate(a,b-3-Math.abs(Math.sin(time*9))*4);ctx.font='900 '+(label==='!'?25:17)+'px system-ui';
+ const w=Math.max(30,ctx.measureText(label).width+18);
+ ctx.beginPath();ctx.roundRect(-w/2,-38,w,30,9);ctx.moveTo(-8,-9);ctx.lineTo(0,0);ctx.lineTo(8,-9);
+ ctx.strokeStyle='#3a1f24';ctx.lineWidth=5;ctx.lineJoin='round';ctx.stroke();ctx.fillStyle='#f2402f';ctx.fill();
+ ctx.textAlign='center';ctx.fillStyle='#fff7d7';ctx.fillText(label,0,label==='!'?-14:-17);ctx.restore()
+}
 function arrow(a,b,angle,k=1){
  ctx.save();ctx.translate(a,b);ctx.rotate(angle);ctx.scale(k,k);
  ctx.beginPath();ctx.moveTo(-7,-12);ctx.lineTo(9,0);ctx.lineTo(-7,12);
@@ -491,29 +613,28 @@ function arrow(a,b,angle,k=1){
 }
 function renderEvent(e){
  if(e.done&&e.type==='cica')return;
+ let signX=e.x,signY=e.y-({auto:43,kocsi:e.vert?42:45}[e.type]||20);
  ctx.save();ctx.translate(e.x,e.y);
  const oval=(x,y,w,h,c)=>{ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,7);ctx.fillStyle=c;ctx.fill()};
  if(e.type==='kocsi'){
-  const dirX=e.dx||-e.u,dirY=e.dy||-e.v;
-  if(e.run>345){ctx.restore();return}
-  if(e.run>280)ctx.globalAlpha=(345-e.run)/65;
+  const dirX=e.u,dirY=e.v,[body,roof,shine,dark]=e.colors;
   const r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
   const lamp=(x,y)=>{oval(x,y,11,10,'#ffec7080');oval(x,y,6,5,'#fff8bc')};
   if(e.vert){
    ctx.scale(1,dirY<0?1:-1);
    oval(0,0,29,44,'#1c202c55');
    for(let a of [-27,18])for(let b of [-30,13])r(a,b,10,19,'#222132');
-   r(-23,-40,46,80,'#41232d');r(-20,-38,40,75,'#bf3e36');r(-17,-35,34,11,'#eb6950');
-   r(-18,-23,36,39,'#252b40');r(-15,-21,30,16,'#7ab7c5');r(-13,-3,26,12,'#dc5741');
-   r(-20,-37,40,3,'#893234');lamp(-14,-36);lamp(14,-36)
+   r(-23,-40,46,80,'#41232d');r(-20,-38,40,75,body);r(-17,-35,34,11,shine);
+   r(-18,-23,36,39,'#252b40');r(-15,-21,30,16,'#7ab7c5');r(-13,-3,26,12,roof);
+   r(-20,-37,40,3,dark);lamp(-14,-36);lamp(14,-36)
   }else{
    if(dirX>0)ctx.scale(-1,1);
    for(let i=0;i<3;i++)r(38+i*6,-15+i*8,16,2,'#fff3c780');
    oval(0,5,50,12,'#2c243a55');
    r(-48,-24,95,32,'#52232f');r(-27,-43,58,27,'#52232f');
-   r(-45,-21,90,25,'#d74836');r(-24,-40,53,24,'#ed5a44');
-   r(-21,-37,46,15,'#2d4560');r(-18,-36,37,5,'#7bbbd0');r(-2,-39,4,19,'#bc3a2f');
-   r(-44,-19,84,5,'#ff8650');r(-49,-6,95,5,'#9b302f');
+   r(-45,-21,90,25,body);r(-24,-40,53,24,roof);
+   r(-21,-37,46,15,'#2d4560');r(-18,-36,37,5,'#7bbbd0');r(-2,-39,4,19,dark);
+   r(-44,-19,84,5,shine);r(-49,-6,95,5,dark);
    for(let i of [-28,27]){oval(i,4,11,12,'#262531');oval(i,4,6,6,'#acacac');oval(i,4,3,3,'#585664')}
    lamp(-44,-13)
   }
@@ -521,7 +642,7 @@ function renderEvent(e){
   sprite(atlas,[957,982,321,222],0,18,59);
  }else if(e.type==='cica'){
   const phase=e.cat/1.55,p=94-186*phase;
-  ctx.translate(-e.v*p,e.u*p);if(e.v===0&&e.u>0)ctx.scale(-1,1);
+  signX-=e.v*p;signY+=e.u*p-16;ctx.translate(-e.v*p,e.u*p);if(e.v===0&&e.u>0)ctx.scale(-1,1);
   oval(0,7,23,6,'#25223160');
   ctx.translate(0,-Math.abs(Math.sin(phase*30))*6);
   ctx.strokeStyle='#682e24';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-11,-9);ctx.quadraticCurveTo(-31,-10,-20,-28);ctx.stroke();
@@ -537,7 +658,7 @@ function renderEvent(e){
   if(!wet){oval(-13,10,5,3,'#937662');oval(2,-13,4,3,'#b29270')}
  }
  ctx.restore();
- if(e===warning)badge(e.x,e.y-68,e.type==='cica'?'FÉK!':'!')
+ if(e===warning)alertSign(signX,signY,e.type==='cica'?'FÉK!':'!')
 }
 function roadScene(){
  const {z,cx,cy}=camera();
@@ -551,6 +672,7 @@ function roadScene(){
  }
  for(let [a,b,name] of labels)if(Math.abs(a-x)*z<W&&Math.abs(b-y)*z<H)badge(a,b,name);
  for(let e of events)if(Math.abs(e.x-x)*z<W&&Math.abs(e.y-y)*z<H)renderEvent(e);
+ for(let c of [...cars].sort((a,b)=>a.y-b.y))if(Math.abs(c.x-x)*z<W&&Math.abs(c.y-y)*z<H)renderEvent(c);
  actor(6,homeX+52+Math.sin(time*2)*23,homeY+18,51+Math.sin(time*6)*2,Math.cos(time*2)>0);
  if(nav.left<430)heart(homeX+45,homeY-58,16);
  const goal=along(nav.route,109),angle=Math.atan2(goal[1]-y,goal[0]-x);
@@ -564,6 +686,12 @@ function roadScene(){
   }
  }
  bike(bikeX,bikeY+20+(slow>0?Math.sin(time*38)*5:0),81,dir,dist);ctx.restore();
+ // A még nem látszó, felém tartó kocsit a kép széle jelzi.
+ for(const c of cars){
+  const u=cx+(c.x-x)*z,v=cy+(c.y-y)*z;
+  if(c.done||!c.same||c.ahead<0||c.ahead>950||u>0&&u<W&&v>0&&v<H)continue;
+  alertSign(clamp(u,34,W-34),clamp(v,H<510?92:150,H-40),'🚗')
+ }
  if(hitT>0){
   ctx.strokeStyle='rgba(255,87,64,'+(hitT*1.35)+')';ctx.lineWidth=28;ctx.strokeRect(0,0,W,H)
  }
@@ -587,6 +715,15 @@ function gate(f){
  ctx.fillStyle='#67675d';ctx.fillRect(0,-64,128,65);
  for(let j=0;j<12;j++){ctx.fillStyle='#b9b4a1';ctx.fillRect(2+j*10.4,-61,7,59)}
  ctx.fillStyle='#322b23';ctx.fillRect(89,-97,38,7);ctx.restore()
+}
+function gateTimer(){
+ const left=Math.max(0,gateLimit-t),f=left/gateLimit,r=clamp(Math.min(W,H)*.12,46,96);
+ const a=W*(H<510?.27:.5)+(f<.4?Math.sin(time*70)*3:0),b=H<510?H*.5:Math.max(H*(W<H?.22:.165),r*1.14+(W<700&&W<H?118:12)),color=f>.6?'#74e9ad':f>.35?'#ffcf53':'#ff6a4d';
+ ctx.save();ctx.lineCap='round';ctx.fillStyle='#182d30ee';ctx.beginPath();ctx.arc(a,b,r*1.14,0,7);ctx.fill();
+ ctx.lineWidth=r*.2;ctx.strokeStyle='#ffffff2e';ctx.beginPath();ctx.arc(a,b,r*.9,0,7);ctx.stroke();
+ ctx.strokeStyle=color;ctx.beginPath();ctx.arc(a,b,r*.9,-Math.PI/2,-Math.PI/2+Math.PI*2*f);ctx.stroke();
+ ctx.fillStyle=color;ctx.textAlign='center';ctx.font='900 '+r*.72+'px system-ui';ctx.fillText(left.toFixed(1).replace('.',','),a,b+r*.2);
+ ctx.font='800 '+r*.22+'px system-ui';ctx.fillStyle='#fff6d7';ctx.fillText('mp',a,b+r*.5);ctx.restore()
 }
 function homeScene(){
  const intro=stage==='intro',done=stage==='done',wide=W/H>1.48;
@@ -639,6 +776,7 @@ function homeScene(){
   let grad=ctx.createLinearGradient(0,base-48,0,H);grad.addColorStop(0,'#36512b00');grad.addColorStop(48/(H-base+48),'#36512b');grad.addColorStop(1,'#132d27');
   ctx.fillStyle=grad;ctx.fillRect(0,base-48,W,H-base+48)
  }
+ if(stage==='gate')gateTimer()
 }
 function loop(ms){
  let dt=Math.min(.05,(ms-(loop.last||ms))*.001);loop.last=ms;

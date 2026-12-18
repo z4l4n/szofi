@@ -91,7 +91,18 @@ h1 b{display:block;color:#ffd256;font-size:1.2em}
 
 
 
-#lives{letter-spacing:1px;color:#ff8177;text-shadow:0 2px #302134;white-space:nowrap}#score{gap:7px;align-items:center}
+#left{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0}
+#lives{display:flex;gap:7px}
+#lives svg{width:clamp(42px,5.2vw,66px);height:auto;fill:#ff4659;stroke:#3a1a28;stroke-width:2.2;stroke-linejoin:round;overflow:visible;filter:drop-shadow(0 3px 0 #21182a88)}
+#lives .glint{fill:none;stroke:#ffd2d2;stroke-width:1.9;stroke-linecap:round}
+#lives .lost{fill:#3b4a50;opacity:.75;animation:lose .7s}
+#lives .lost .glint{stroke:none}
+#lives.last svg:not(.lost){animation:beat .55s infinite alternate}
+@keyframes lose{0%{fill:#fff;transform:scale(2.1) rotate(-14deg);opacity:1}35%{fill:#ff4659;transform:scale(1.7) rotate(13deg)}}
+@keyframes beat{to{transform:scale(1.2)}}
+#lives svg{transform-box:fill-box;transform-origin:center}
+@media(max-height:510px){#left{flex-direction:row}#lives svg{width:36px}#lives{gap:4px}#left #task{max-width:44vw}}
+#score{gap:7px;align-items:center}
 #advice{font-size:15px;max-width:320px;line-height:1.35}
 #reason{font-size:21px;color:#ffeab3}
 #call.ready{background:#74e9ad;color:#142d2d;box-shadow:0 4px #172f2d,inset 0 -4px #36ac74}
@@ -101,11 +112,11 @@ h1 b{display:block;color:#ffd256;font-size:1.2em}
 </style></head>
 <body><main id="game"><canvas id="screen" aria-label="Biciklizz haza Szofihoz!"></canvas>
 <div id="shade"></div><div id="title"><h1>Haza <b>Szofihoz</b></h1></div>
-<div id="top"><div id="task" class="panel" hidden><small id="road"></small><span id="hint"></span><div id="score" hidden><b id="clock"></b><span id="lives"></span><span id="chain"></span></div><div id="progress"><div></div></div></div>
+<div id="top"><div id="left"><div id="lives" role="img" aria-label="Életek" hidden><svg id="heart0" viewBox="0 0 24 23"><path d="M12 21.5C5 16.5 1.5 12.6 1.5 8A5.6 5.6 0 0 1 12 5.2 5.6 5.6 0 0 1 22.5 8C22.5 12.6 19 16.5 12 21.5Z"/><path class="glint" d="M5 8.2A2.6 2.6 0 0 1 7.6 5.4"/></svg><svg id="heart1" viewBox="0 0 24 23"><path d="M12 21.5C5 16.5 1.5 12.6 1.5 8A5.6 5.6 0 0 1 12 5.2 5.6 5.6 0 0 1 22.5 8C22.5 12.6 19 16.5 12 21.5Z"/><path class="glint" d="M5 8.2A2.6 2.6 0 0 1 7.6 5.4"/></svg><svg id="heart2" viewBox="0 0 24 23"><path d="M12 21.5C5 16.5 1.5 12.6 1.5 8A5.6 5.6 0 0 1 12 5.2 5.6 5.6 0 0 1 22.5 8C22.5 12.6 19 16.5 12 21.5Z"/><path class="glint" d="M5 8.2A2.6 2.6 0 0 1 7.6 5.4"/></svg></div><div id="task" class="panel" hidden><small id="road"></small><span id="hint"></span><div id="score" hidden><b id="clock"></b><span id="chain"></span></div><div id="progress"><div></div></div></div></div>
 <div id="tools"><button id="sound" aria-label="Hang"></button><button id="pause" aria-label="Szünet" hidden><svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></button></div></div>
 <div id="bottom"><div id="dialog" class="panel" aria-live="polite" hidden></div>
 <div id="help" hidden></div>
 <div id="ride" hidden><div id="pad" aria-label="Kormányzás"><div id="knob"></div></div><div id="moveButtons"><div id="lanes" hidden><button id="minus" aria-label="Felfelé">↑</button><button id="plus" aria-label="Lefelé">↓</button></div><button id="call" hidden>Szofi, ide!</button><button id="pedal" class="gold">Tekerés</button></div></div>
 <button class="gold" disabled id="action">Betöltés…</button><button hidden id="easy">Gyakorlás · óra nélkül</button></div>
 <div id="timeout" hidden><div class="panel"><small id="modeTitle">Időfutam</small><span id="reason"></span><span id="advice"></span><button class="gold" id="retry">Újra a bolttól</button><button id="practice">Folytatás időkorlát nélkül</button></div></div><div id="pauseBox" hidden><div class="panel">Pihenő<div id="guide"></div><button id="resume" class="gold">Folytatás</button><button id="restart">Elölről</button></div></div>
-</main><script src="terkep.js?v=3"></script><script src="jatek.js?v=3"></script></body></html>
+</main><script src="terkep.js?v=4"></script><script src="zene.js?v=4"></script><script src="jatek.js?v=4"></script></body></html>
