@@ -58,7 +58,7 @@ function go(next){
  show('dialog',!intro&&!moving);dialog.classList.toggle('results',finish);
  const lines={
  intro:['','','Időfutam · '+LIMIT+' mp'],
- arrival:['','Szofi?! Hát te hogy kerültél ki?'],
+ arrival:['','Szofi?! Hát te hogy kerültél ki az utcára?!'],
  hello:['A kapu előtt','Szofi, te kis csavargó! Gyere ide!','Megsimogatom'],
  pet:['Szofi','Vau! Vau! Még egy kis fogócska?','Gyere be, kincsem!'],
  enter:['','Szofi beszalad az udvarra.'],
@@ -70,7 +70,9 @@ function go(next){
  done:['Hazaértetek!','Szofi boldog, a kapu zárva. ♥','Újra játszom']
  };
  if(lines[next]){let [speaker,text,label]=lines[next];dialog.innerHTML=(speaker?'<small>'+speaker+'</small>':'')+text;action.textContent=label||''}
+ if(intro)storyTold=false;
  if(ride){
+  if(!storyTold){dialog.innerHTML='<small>A Péksarok előtt</small>Megvan a friss kenyér, süt a nap, Szofi meg biztos már nagyon vár otthon. Irány haza!';show('dialog',true)}
   x=startX;y=startY;dir=1;elapsed=dist=escapes=saves=slow=autoWait=0;
   raceTime=0;started=false;streak=record=mistakes=0;lives=3;hitT=safe=0;snacks=timed?1:2;cars=[];nextCar=1.1;hold=false;lane=offset=0;vertical=false;lookX=lookY=0;bikeX=x;bikeY=y;boundary=0;
   events=hazards();nav=navigation(x,y);warning=null;
@@ -84,7 +86,7 @@ function go(next){
  if(next==='gate'){gateLimit=(timed?2.4:3.6)+Math.min(escapes,3)*.4;gateHud()}
  if(next==='closing'){play(230,.17);play(154,.14,.12)}
  if(next==='talk')tune(660,880);
- if(next==='arrival')tune(784,659);
+ if(next==='arrival'){show('dialog',false);music.song(null)}
  if(next==='escape'){escapes++;tune(440,349,294)}
  if(finish){
   const stars=Number(timed&&raceTime<=LIMIT)+Number(record>=8)+Number(lives===3);
@@ -94,7 +96,8 @@ function go(next){
 }
 function interact(){
  wake();if(paused||expired)return;if(stage==='intro')timed=true;
- const next={intro:'ride',hello:'pet',pet:'chase',gate:'closing',talk:'bye',bye:'done',done:'ride'}[stage];
+ if(stage==='arrival'&&t<NOTICE+.5)return;
+ const next={intro:'ride',arrival:'hello',hello:'pet',pet:'chase',gate:'closing',talk:'bye',bye:'done',done:'ride'}[stage];
  if(next){pop();go(next)}
 }
 action.onclick=interact;
@@ -124,7 +127,7 @@ function touchWalk(e){
  else walkTo=[clamp(u,211,1379),clamp(v,767,1200)]
 }
 bindHold(canvas,touchWalk,touchWalk,()=>tap=null);
-canvas.addEventListener('click',e=>{if(['hello','pet','gate','talk','bye'].includes(stage)&&t>.38&&Math.abs(e.clientX-W*.52)<Math.min(W*.32,240)&&Math.abs(e.clientY-H*.53)<H*.29)interact()});
+canvas.addEventListener('click',e=>{if(['arrival','hello','pet','gate','talk','bye'].includes(stage)&&t>.38&&Math.abs(e.clientX-W*.52)<Math.min(W*.32,240)&&Math.abs(e.clientY-H*.53)<H*.29)interact()});
 addEventListener('keydown',e=>{
  if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat)pause(!paused);return}
  if(paused)return;
@@ -164,7 +167,11 @@ function update(dt){
  if(!['intro','load','done','closing','talk','bye'].includes(stage))elapsed+=dt;
  if(stage==='ride')rideUpdate(dt);
  else if(stage==='chase')chaseUpdate(dt);
- else if(stage==='arrival'&&t>1.3)go('hello');
+ else if(stage==='arrival'){
+  // Odaér, és csak ekkor veszi észre, hogy Szofi kint van.
+  if(t>=NOTICE&&t-dt<NOTICE){show('dialog',true);play(988,.1,0,.11);play(1319,.5,.09,.13);play(659,.5,.09,.07)}
+  if(t>NOTICE+3)go('hello')
+ }
  else if(stage==='enter'&&t>1.8)go('gate');
  else if(stage==='gate'){
   const beat=s=>Math.ceil((gateLimit-s)*2.5);
@@ -176,7 +183,8 @@ function update(dt){
 }
 
 
-const LIMIT=28;
+let storyTold=false;
+const LIMIT=28,NOTICE=1.15;
 let cars=[],nextCar=0,safe=0,readyT=0;
 let timed=true,expired=false,raceTime,started,lives,streak,record,mistakes,hitT,boundary;
 let lane,offset,vertical,bikeX,bikeY,lookX=0,lookY=0;
@@ -266,7 +274,8 @@ function camera(){
  return {z,cx:W*.5-Math.min(W*.25,148*z)*start-lookX*W*.13*(1-start),cy:H*.46-lookY*H*.105}
 }
 function rideHud(){
- let hint=nav.left<360?'Az ott Szofi?!':dist<70?'Irány haza!':'Kövesd a sárga utat!';
+ if(started&&!storyTold){storyTold=true;show('dialog',false)}
+ let hint=nav.left<360?'Ki az ott a kapu előtt?':dist<70?'Irány haza!':'Kövesd a sárga utat!';
  if(warning)hint=({auto:'Parkoló autó',víz:'Pocsolya',gödör:'Kátyú',cica:'Cica! Fékezz!',kocsi:'Autó szemből!'})[warning.type];
  if(warning?.side){
   const pos=warning.vert?(warning.side<0?'balra':'jobbra'):(warning.side<0?'fent':'lent');
@@ -764,6 +773,10 @@ function homeScene(){
   if(stage==='pet')actor(4,689,852,248);
   else if(!inside&&stage!=='enter'&&stage!=='escape')actor(3,stage==='arrival'?478+147*Math.min(1,t/1.1):625,866,302+bob*.45);
   if(!inside&&stage!=='enter'&&stage!=='escape')actor(stage==='pet'?8:6,stage==='pet'?845:875,874,185+bob);
+  if(stage==='arrival'&&t>NOTICE){
+   const f=Math.min(1,(t-NOTICE)/.22);
+   ctx.save();ctx.translate(625,556);ctx.scale(f*(1+.45*Math.sin(f*Math.PI))*2.5,f*(1+.45*Math.sin(f*Math.PI))*2.5);alertSign(0,0,'!');ctx.restore()
+  }
   for(let [d,delay] of hearts){let f=(t-delay)%2.4;if(f>0){ctx.globalAlpha=1-f/2.4;heart(808+d+10*Math.sin(f*3),(done?476:646)-f*112,27+f*6)}}ctx.globalAlpha=1;
  }
  if(!intro&&(['gate','closing','talk','bye','done'].includes(stage)||stage==='enter'&&t>1.61)){
