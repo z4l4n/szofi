@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Haza Szofihoz</title><meta name="theme-color" content="#183832"><meta name="robots" content="noindex,nofollow">
+<style>
+*{box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body{margin:0;overflow:hidden;background:#183832;color:#fff7d7;font:700 17px/1.26 system-ui,sans-serif}
+#game{position:fixed;inset:0;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+button,.panel{font:inherit;color:#fff6d7;border:3px solid #252337;border-radius:17px;background:#223d3c;box-shadow:0 4px #211d30,inset 0 2px #ffffff42; padding:12px 17px;text-align:center}
+button{cursor:pointer;min-height:49px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;letter-spacing:-.3px}
+button:active,button.held{transform:translateY(3px);box-shadow:0 1px #211d30,inset 0 3px #44221429}
+button:focus-visible{outline:4px solid white;outline-offset:3px}
+.gold{background:#ffcf53;color:#302535;border-color:#312233;box-shadow:0 4px #322033,inset 0 -4px #eb8d3a,inset 0 3px #ffef91;font-weight:900}
+#top{position:absolute;top:max(13px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
+#tools{display:flex;gap:7px;pointer-events:auto}
+#tools button{border-radius:50%;width:48px;height:48px;padding:9px}
+svg{width:24px;height:24px;fill:currentColor;flex-shrink:0}
+#task{padding:9px 14px;min-width:0;text-align:left;background:#193633f5;font-size:clamp(15px,3.8vw,19px)}
+small{display:block;color:#ffda69;font-size:12px;letter-spacing:1.3px;text-transform:uppercase;margin-bottom:3px}
+#progress{height:6px;border-radius:4px;background:#122023;margin-top:8px;overflow:hidden}
+#progress div{background:#86eab0;height:100%}
+#bottom{position:absolute;bottom:max(23px,env(safe-area-inset-bottom));width:100%;display:flex;justify-content:center;flex-direction:column;align-items:center;gap:13px;pointer-events:none}
+#bottom button,#pad{pointer-events:auto}
+#action{font-size:clamp(18px,4.7vw,22px);min-width:min(270px,88vw);padding:15px 24px}
+#dialog{background:#fff5d5;color:#282136;max-width:min(460px,94%);text-wrap:balance;font-size:clamp(16px,4.3vw,20px)}
+#dialog small{color:#8e4223}
+#ride{width:min(94%,900px);display:flex;align-items:center;justify-content:space-between;gap:8px}
+#pedal{font-size:18px;padding:17px 19px}
+#pad{width:112px;height:112px;background:#192a32aa;border:3px solid #fffbd7a6;border-radius:50%;display:grid;place-items:center;position:relative;box-shadow:0 3px 4px #21202066}
+#knob{height:51px;width:51px;border-radius:50%;background:#fff7d7;box-shadow:inset 0 -4px #d6bb92,0 3px 0 #302433;pointer-events:none}
+#help{font-size:14px;color:#fff6de;background:#18282de8;padding:8px 14px;border-radius:12px;max-width:92vw;text-align:center;pointer-events:none}
+#shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#1b233451,transparent 25%,transparent 62%,#122224ad)}
+#title{position:absolute;top:max(9%,env(safe-area-inset-top));width:100%;text-align:center;pointer-events:none}
+h1{font-family:Georgia,serif;font-weight:1000;font-style:italic;letter-spacing:-.06em;font-size:clamp(46px,min(14vw,12vh),110px);line-height:.89;color:#fff1b1;margin:0;text-shadow:0 4px #36202c,0 7px #36202c,0 9px 18px #30182466;-webkit-text-stroke:.06em #36202c;paint-order:stroke fill}
+h1 b{display:block;color:#ffd256;font-size:1.2em}
+#pauseBox{position:absolute;inset:0;background:#131628aa;display:grid;place-content:center}
+#pauseBox .panel{display:grid;gap:18px;padding:24px;min-width:min(310px,92vw);font-size:20px}
+[hidden]{display:none!important}
+@media (max-height:510px){#bottom{bottom:12px;gap:7px}#pad{width:86px;height:86px}#knob{height:39px;width:39px}#task{font-size:15px;padding:6px 12px}#dialog{font-size:16px;padding:8px 15px}#action{padding:9px 20px;min-height:44px;font-size:17px}#title{top:5%}#title b{display:inline}#help{display:none}#bottom.talking{align-items:flex-end;padding-right:2%}#bottom.talking>*{max-width:43%;min-width:0}}
+</style></head>
+<body><main id="game"><canvas id="screen" aria-label="Biciklizz haza Szofihoz!"></canvas>
+<div id="shade"></div><div id="title"><h1>Haza <b>Szofihoz</b></h1></div>
+<div id="top"><div id="task" class="panel" hidden><small id="road"></small><span id="hint"></span><div id="progress"><div></div></div></div>
+<div id="tools"><button id="sound" aria-label="Hang"></button><button id="pause" aria-label="Szünet" hidden><svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></button></div></div>
+<div id="bottom"><div id="dialog" class="panel" aria-live="polite" hidden></div>
+<div id="help" hidden></div>
+<div id="ride" hidden><div id="pad" aria-label="Kormányzás"><div id="knob"></div></div><button id="pedal" class="gold">Tekerés</button></div>
+<button class="gold" disabled id="action">Betöltés…</button></div>
+<div id="pauseBox" hidden><div class="panel">Pihenő<button id="resume" class="gold">Folytatás</button><button id="restart">Elölről</button></div></div>
+</main><script src="terkep.js"></script><script src="jatek.js"></script></body></html>
