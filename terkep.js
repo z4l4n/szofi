@@ -1,32 +1,77 @@
 'use strict';
-// A bolttól délre, majd keletre és északra. A rajz játékbeli egységeket használ.
-const route=[[500,490],[500,1900],[2850,1900],[2850,1510]];
-const streets=[
- [500,-200,500,2700,108,'Mindszenti út'],[-250,1900,2850,1900,88,'Arany János utca'],
- [2850,-180,2850,1900,76,'Klapka utca'],[2850,1470,3520,1470,62,'Muskátli utca'],
- [-150,670,1560,670,69,'Puskin utca'],[950,-250,950,1900,62,'Szabadságharcos utca'],
- [1380,-250,1380,1900,64,'Alkotmány utca'],[2060,-250,2060,1900,66,'Bem József utca'],
- [1560,670,1560,1000,54,'Játszótér'],[1560,1000,3520,1000,52,'Dűlőút'],
- [500,2340,2060,2340,62,'Napkelet utca'],[2060,1900,2060,2340,62,'Bem József utca'],
- [3520,1000,3520,1470,58,'Galamb utca']
-];
-const ends=[0,1410,3760,4150];
+// A csomópontok a kapott térkép síkjában. A koordinátákat csak egyszer méretezzük.
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
-function nearest(x,y,roads=streets){
+const point=(x,y)=>[Math.round(x*5.45+26),Math.round(y*5.45+240)];
+const nodes={
+ bolt:[60,30],sz:[145,31],alk:[234,34],bem:[371,37],kl:[530,40],ga:[687,43],
+ m1:[57,258],s1:[144,259],a1:[231,260],p:[283,263],zs:[283,231],j1:[283,318],j2:[290,325],
+ b1:[368,330],k1:[524,338],g1:[682,333],mu:[523,423],g2:[680,414],g3:[675,424],g4:[660,427],
+ haza:[523,444],m2:[52,508],s2:[143,508],a2:[229,509],b2:[366,513],
+ bend:[504,516],k2:[518,513],k3:[522,503],g0:[634,332]
+};
+for(let n in nodes)nodes[n]=point(...nodes[n]);
+const streets=[],paths={},cost={haza:0},succ={};
+function street(name,width,list,dirt=false){
+ let ids=list.split(' ');for(let i=1;i<ids.length;i++){
+  const a=ids[i-1],b=ids[i],A=nodes[a],B=nodes[b],len=distance(A,B);
+  const road={a,b,A,B,len,w:width,name,dirt};
+  streets.push(road);paths[a+'-'+b]=road
+ }
+}
+function distance(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])}
+function mix(A,B,t){return [A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]}
+street('Köztársaság utca',132,'bolt sz alk bem kl ga');
+street('Mindszenti út',142,'bolt m1 m2');
+street('Szabadságharcos utca',94,'sz s1 s2',true);
+street('Alkotmány utca',98,'alk a1 a2');
+street('Bem József utca',98,'bem b1 b2',true);
+street('Klapka utca',122,'kl k1 mu haza k3');
+street('Galamb utca',93,'ga g1 g2',true);
+street('Muskátli utca',98,'mu g4 g3 g2',true);
+street('Puskin utca',106,'m1 s1 a1 p');
+street('Játszótér',82,'zs p j1 j2 b1',true);
+street('Játszótér mellett',84,'b1 k1 g0 g1',true);
+street('Arany János utca',118,'m2 s2 a2 b2 bend k2 k3');
+// Az irányjelző a kiválasztott útról számol újra, nem vág át a kerteken.
+for(let i=0;i<Object.keys(nodes).length;i++)for(let {a,b,len,dirt} of streets){
+ if(dirt)len*=1.08;
+ if(cost[a]+len<(cost[b]??Infinity)){cost[b]=cost[a]+len;succ[b]=a}
+ if(cost[b]+len<(cost[a]??Infinity)){cost[a]=cost[b]+len;succ[a]=b}
+}
+function nearest(x,y){
  let best={d:Infinity};
- roads.forEach(([a,b,c,d,w,name],i)=>{
-  let px=clamp(x,Math.min(a,c),Math.max(a,c)),py=clamp(y,Math.min(b,d),Math.max(b,d)),dist=Math.hypot(px-x,py-y);
-  if(dist<best.d)best={x:px,y:py,d:dist,w,name,i};
- });return best
+ for(let road of streets){
+  const {A,B,len}=road;
+  let f=clamp(((x-A[0])*(B[0]-A[0])+(y-A[1])*(B[1]-A[1]))/(len*len),0,1);
+  let p=mix(A,B,f),d=Math.hypot(p[0]-x,p[1]-y);
+  if(d<best.d)best={road,d,p,f}
+ }return best
 }
-const track=route.slice(1).map(([x,y],i)=>[...route[i],x,y]);
-function along(s){
- const i=s<1410?0:s<3760?1:2;
- const [x,y,a,b]=track[i],t=clamp((s-ends[i])/(ends[i+1]-ends[i]),0,1);
- return [x+(a-x)*t,y+(b-y)*t]
+function navigation(x,y){
+ const {road,d,p,f}=nearest(x,y),{a,b,len}=road;
+ const weight=road.dirt?len*1.08:len;
+ let id=f*weight+cost[a]<(1-f)*weight+cost[b]?a:b;
+ const route=[[x,y],p];let left=d;
+ while(id){let q=nodes[id];left+=distance(route.at(-1),q);route.push(q);id=succ[id]}
+ return {road,route,left}
 }
+function along(route,s){
+ for(let i=1;i<route.length;i++){
+  const len=distance(route[i-1],route[i]);
+  if(len>0&&len>=s)return mix(route[i-1],route[i],s/len);
+  s-=len
+ }return route.at(-1)
+}
+const [startX,startY]=nodes.bolt,[homeX,homeY]=nodes.haza;
+const labels=[
+ [102,10,'Köztársaság u.'],[27,92,'Mindszenti út'],[145,54,'Szabadságharcos u.'],
+ [233,56,'Alkotmány u.'],[334,61,'Kertész hotel'],[382,15,'Bem József u.'],
+ [556,18,'Klapka u.'],[668,64,'Galamb u.'],[78,237,'Puskin u.'],[324,299,'Játszótér'],
+ [569,407,'Muskátli u.'],[310,491,'Arany János u.'],[504,492,'Klapka u.'],
+ [386,350,'Bem József u.'],[207,285,'Alkotmány u.'],[129,486,'Szabadságharcos u.']
+].map(([x,y,name])=>[...point(x,y),name]);
 function buildMap(atlas){
- const m=document.createElement('canvas');m.width=3800;m.height=2800;
+ const m=document.createElement('canvas');m.width=4080;m.height=3430;
  const g=m.getContext('2d'); g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
  let seed=501;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
@@ -34,60 +79,124 @@ function buildMap(atlas){
  function line(x,y,a,b,w,c){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()}
  const cells=[[18,20,280,311],[318,53,320,280],[660,40,283,293],[975,40,302,293],[5,376,330,246],[345,373,289,252],[672,379,257,241],[957,403,320,209],[5,635,320,312],[340,638,308,312],[698,637,205,324],[943,639,338,310],[12,974,295,231],[330,982,299,223],[651,971,290,233],[963,982,318,222]];
  function sprite(i,x,y,w){const cell=cells[i],h=w*cell[3]/cell[2];ellipse(x-4,y-4,w*.53,h*.16,'#2c482e54');g.drawImage(atlas,...cell,x-w/2,y-h,w,h)}
- rect(0,0,m.width,m.height,'#9fbd65');
- for(let i=0;i<1900;i++)ellipse(rnd()*3800,rnd()*2800,15+rnd()*90,9+rnd()*32,rnd()<.5?'#66944f35':'#d7d97642');
- for(let i=0;i<68000;i++){let x=rnd()*3800,y=rnd()*2800;rect(x,y,2+rnd()*5,2,rnd()<.5?'#456e3f45':'#fff79a55')}
- for(let f=0;f<6;f++){
-  const x=2130+f*330;rect(x,2000,326,800,['#ccb065','#b6be5e','#b89559'][f%3]);
-  for(let i=0;i<32;i++)rect(x+10*i,2000,3,800,'#735d3530');
+
+ const props=[],mw=m.width,mh=m.height;
+ rect(0,0,mw,mh,'#a9c76e');
+ function field(x,y,w,h,base){
+  rect(x,y,w,h,base);for(let i=0;i<w;i+=14)rect(x+i,y,6,h,'#684a2530');
+  for(let i=0;i<w*h/350;i++)rect(x+rnd()*w,y+rnd()*h,4+rnd()*6,3,'#ffec9947')
  }
- const props=[];
- for(let x=45;x<3760;x+=153)for(let y=60;y<2680;y+=148){
-  let near=nearest(x,y-38);
-  if(near.d<near.w/2+93||x>2070&&y>1950||x>260&&x<481&&y>280&&y<620||x>2880&&x<3180&&y>1470&&y<1730)continue;
-  if((x>2100&&x<2810&&y>1480&&y<1850&&x>2510)||(x>1590&&x<2000&&y>760&&y<1000))continue;
-  if(near.d<315){
-   rect(x-75,y-136,147,146,rnd()<.55?'#c5bf79':'#91b765');
-   for(let j=0;j<7;j++)rect(x-66+j*14,y-110,6,42,'#728c48');
-   rect(x-76,y+7,151,4,'#795738');rect(x-75,y+6,150,2,'#d7ad6c');
-   for(let j=0;j<10;j++)rect(x-74+15*j,y+2,3,10,'#765139');
-   props.push([Math.floor(rnd()*6),x-7,y,94+rnd()*39],[rnd()<.6?12:13,x+58,y+10,45]);
-  }else if(rnd()<.84)props.push([8+Math.floor(rnd()*4),x+rnd()*40,y,68+rnd()*65]);
- }
- for(let [x,y,a,b,w] of streets){
-  const major=w>80;
-  line(x,y,a,b,w+24,'#c2bb8266');line(x,y,a,b,w+9,'#817450');line(x,y,a,b,w+5,'#c5b88b');
-  line(x,y,a,b,w,major?'#888c89':'#c6af8a');
-  for(let j=0;j<Math.hypot(x-a,y-b)*1.3;j++){
-   let t=rnd(),off=(rnd()-.5)*w;rect(x+(a-x)*t+(x==a?off:0),y+(b-y)*t+(y==b?off:0),2+rnd()*5,1.7,rnd()>.5?'#473c3426':'#fff9c930')
+ field(1730,0,895,343,'#94b750');field(2640,0,280,339,'#bcac61');
+ field(2070,3140,2010,300,'#bba65b');field(3060,2692,1030,480,'#c7a766');
+ for(let i=0;i<2700;i++)ellipse(rnd()*mw,rnd()*mh,13+rnd()*57,7+rnd()*22,rnd()<.5?'#53884835':'#e2dd7842');
+ for(let i=0;i<78000;i++)rect(rnd()*mw,rnd()*mh,2+rnd()*6,2,rnd()<.5?'#48643545':'#fff79a55');
+ const reserved=(x,y)=>(x>350&&x<765&&y>397&&y<775)||(x>homeX&&x<homeX+430&&y>homeY-142&&y<homeY+375)||(x>1530&&x<1990&&y>1540&&y<2040)||(x>1640&&x<2700&&y<348)||(x>2050&&y>3110)||(x>3040&&y>2680)||(x>50&&x<350&&y>1300&&y<1680);
+ for(let [x0,x1] of [[-30,346],[348,809],[810,1290],[1290,2035],[2035,2890],[2890,3750],[3750,4130]]){
+  for(let x=x0+155;x<x1-55;x+=156)for(let y=93;y<mh+40;y+=156){
+   const near=nearest(x,y-49);
+   if(reserved(x,y)||near.d<near.road.w/2+93)continue;
+   if(near.d<238&&rnd()<.95){
+    rect(x-75,y-136,147,146,rnd()<.55?'#c5bf79':'#91b765');
+    for(let j=0;j<7;j++)rect(x-66+j*14,y-110,6,42,'#728c48');
+    rect(x-76,y+7,151,4,'#795738');rect(x-75,y+6,150,2,'#d7ad6c');
+    for(let j=0;j<10;j++)rect(x-74+15*j,y+2,3,10,'#765139');
+    props.push([Math.floor(rnd()*6),x-7,y,102+rnd()*38],[rnd()<.6?12:13,x+58,y+10,45])
+   }else if(rnd()<.53)props.push([8+Math.floor(rnd()*4),x+rnd()*30,y,80+rnd()*60]);
+   else field(x-64,y-110,116,110,rnd()<.5?'#93a754':'#adad53')
   }
-  for(let k of [-1,1]){
-   const u=x===a?k*(w/2+31):0,v=y===b?k*(w/2+31):0;
-   line(x+u,y+v,a+u,b+v,11,'#cccaac');
-   const length=Math.hypot(x-a,y-b);
-   for(let d=62;d<length;d+=110){
-    let cx=x+(a-x)*d/length+u*.82,cy=y+(b-y)*d/length+v*.82;
-    if(streets.some(st=>st[5]!==nearest(x+(a-x)*d/length,y+(b-y)*d/length).name&&nearest(cx,cy,[st]).d<st[4]/2+48))continue;
-    if(cx<490&&cx>300&&cy<625&&cy>350)continue;
-    if(rnd()<.74)props.push([rnd()<.6?8:11,cx,cy,45+rnd()*29]);
-    else props.push([12,cx,cy,38])
+ }
+ function strip(r,offset,width,color){
+  let {A:[a,b],B:[c,d],len}=r,u=(b-d)*offset/len,v=(c-a)*offset/len;
+  line(a+u,b+v,c+u,d+v,width,color)
+ }
+ g.lineCap='round';
+ for(let r of streets){
+  for(let k of [-1,1]){strip(r,k*(r.w/2+34),15,'#949479');strip(r,k*(r.w/2+34),11,'#ddd3b7')}
+  strip(r,0,r.w+19,'#9b955c');strip(r,0,r.w+13,'#d6c28a')
+ }
+ for(let dirt of [true,false])for(let r of streets)if(r.dirt===dirt){
+  const {w,len,A,B}=r;
+  strip(r,0,w,dirt?'#cfb482':w>130?'#838789':'#969491');
+  if(dirt)for(let k of [-1,1])strip(r,k*w*.24,11,'#e7cb9c');
+  for(let j=0;j<len*1.65;j++){
+   let [x,y]=mix(A,B,rnd()),o=(rnd()-.5)*w;
+   rect(x+o*(A[1]-B[1])/len,y+o*(B[0]-A[0])/len,2+rnd()*5,2,rnd()>.5?'#473c3426':'#fff9c930')
+  }
+ }
+ for(let r of streets){
+  let {A,B,w,len}=r;
+  for(let k of [-1,1])for(let d=123;d<len-104;d+=97+rnd()*46){
+   let [x,y]=mix(A,B,d/len),o=k*(w/2+25);
+   x+=(A[1]-B[1])*o/len;y+=(B[0]-A[0])*o/len;
+   if(reserved(x,y)||nearest(x,y).d<w/2+17)continue;
+   if(rnd()<.65)props.push([rnd()<.6?8:11,x,y,53+rnd()*33]);else props.push([12,x,y,40]);
+   if(k===1&&rnd()<.55){
+    line(x,y,x-13,y-44,5,'#34352643');rect(x-3,y-65,6,65,'#75705e');rect(x,y-65,3,65,'#d0c8a9');
+    for(let j=1;j<5;j++)rect(x-1,y-12*j,2,6,'#4e4b42');
+    rect(x-10,y-57,20,4,'#493f35');
+    if(d+230<len)line(x,y-56,x+(B[0]-A[0])*230/len,y-56+(B[1]-A[1])*230/len,1,'#352e2960')
    }
   }
  }
- for(let [x,y,a,b,w] of streets){
-  let dx=x===a?0:1,dy=x===a?1:0;
-  for(let d=22;d<Math.hypot(x-a,y-b);d+=210){
-   let u=x+dx*d-dy*(w/2+18),v=y+dy*d+dx*(w/2+20);
-   if(nearest(u,v).d<40)continue;
-   line(u,v,u-10,v-44,5,'#34352643');rect(u-3,v-61,6,61,'#75705e');rect(u,v-61,3,61,'#d0c8a9');
-   for(let j=1;j<5;j++)rect(u-1,v-12*j,2,6,'#4e4b42');
-   rect(u-10,v-55,20,4,'#493f35');
-   if(d+210<Math.hypot(x-a,y-b))line(u,v-54,u+dx*210,v-54+dy*210,1,'#352e2960')
-  }
+ // Útburkolati jelek és a kisebb ABC a Puskin utcánál.
+ for(let i=0;i<8;i++)rect(startX-64+i*17,startY+96,10,40,'#efeaca');
+ for(let i=0;i<7;i++)rect(startX+94,startY-56+i*17,34,10,'#efeaca');
+ props.push([7,197,1565,186],[15,193,1612,83],[8,109,1422,123],[9,740,696,103]);
+ // Játszótér hintával és csúszdával.
+ let [jx,jy]=point(325,307);
+ ellipse(jx,jy,144,55,'#e4cb86');
+ for(let a of [-99,-11]){
+  line(jx+a-15,jy+16,jx+a,jy-59,7,'#a64738');line(jx+a+15,jy+16,jx+a,jy-59,7,'#733731')
  }
- rect(249,470,192,87,'#d6c6a9');props.push([7,330,490,196],[15,328,551,78],[11,230,525,75],[12,226,568,48],[8,250,390,110]);
- props.push([6,3034,1645,161],[10,2960,1650,65],[15,2960,1710,80],[14,2950,1550,65],[9,3150,1640,127]);
+ line(jx-105,jy-59,jx-6,jy-59,7,'#3f787d');
+ for(let a of [-79,-38]){
+  for(let i of [-10,10])line(jx+a+i,jy-57,jx+a+i,jy-7,2,'#494c40');
+  rect(jx+a-13,jy-8,26,6,'#be5035')
+ }
+ rect(jx+35,jy-56,6,67,'#85482a');line(jx+38,jy-47,jx+108,jy+9,15,'#bc3d29');line(jx+38,jy-52,jx+108,jy+4,10,'#ffbc40');
+ for(let i=0;i<5;i++)rect(jx+15,jy-42+i*11,25,5,'#367d9c');
+ props.push([9,jx+148,jy,92],[8,jx-132,jy-26,92]);
+ let hx=homeX+209,hy=homeY+115;
+ rect(hx-129,hy-87,279,210,'#8fb263');rect(hx-129,hy+20,253,23,'#d3c4a4');
+ props.push([6,hx+16,hy,184],[10,hx-74,hy+10,78],[15,hx-36,hy+106,100],[9,hx+132,hy+7,141]);
+ for(let i=0;i<21;i++)if(i<9||i>12){rect(hx-116,hy-104+i*11,6,10,'#896042');if(i%4===0)rect(hx-119,hy-107+i*11,10,12,'#517b94')}
  props.sort((a,b)=>a[2]-b[2]).forEach(p=>sprite(...p));
- g.fillStyle='#fff9dc';g.font='bold 14px sans-serif';g.textAlign='center';g.fillText('ABC',330,404);
+ bakery(g,startX+87,startY+89,rect,line,ellipse);
  return m
 }
+
+// A Péksarok levágott sarka, téglával keretezett ablakai és cserepes teteje.
+function bakery(g,x,y,r,l,e){
+ g.save();g.translate(x,y);
+ const poly=(c,...a)=>{g.beginPath();for(let i=0;i<a.length;i+=2)g.lineTo(a[i],a[i+1]);g.closePath();g.fillStyle=c;g.fill()};
+ r(-14,-16,274,201,'#c7bea5');
+ for(let i=0;i<10;i++)l(-13,i*18,260,i*18,1,'#9b928170');
+ e(126,148,133,18,'#53382e70');
+ poly('#6e4733',0,40,246,40,246,150,44,150,0,131);
+ r(43,54,200,92,'#edd3aa');r(43,133,200,13,'#978b75');
+ poly('#c9ac85',3,50,45,63,45,146,3,129);
+ for(let a of [55,121,186]){
+  r(a,84,49,60,'#a75937');r(a+4,81,41,4,'#a75937');
+  r(a+4,88,41,57,'#fff2dc');r(a+7,93,35,41,'#35424a');
+  for(let j=0;j<6;j++){
+   r(a,91+j*8,4,1,'#dc9c6d');r(a+45,91+j*8,4,1,'#dc9c6d')
+  }
+  for(let i=0;i<4;i++)for(let j=0;j<3;j++){
+   e(a+11+i*8,108+j*10,4,4,['#dc6531','#f6b433','#99b141','#fdde98'][(i+j+a)%4])
+  }
+  r(a+23,89,3,53,'#f8eaca');r(a+4,98,41,3,'#f8eaca')
+ }
+ g.save();g.transform(1,.38,0,1,6,66);r(0,0,34,61,'#95462d');r(4,4,27,57,'#fff2dc');r(7,8,21,40,'#34414a');r(14,8,3,42,'#e5e2d3');r(20,25,7,5,'#fff7b2');g.restore();
+ r(170,-5,13,39,'#9f563a');r(167,-8,20,6,'#68392e');
+ poly('#51382d',-7,52,43,0,204,0,253,59,252,66,42,66,-7,57);
+ for(let i=0;i<9;i++){
+  let a=40-i*5,b=206+i*5;r(a,i*7,b-a,6,['#955334','#995d40','#a46041'][i%3]);
+  for(let u=a+3;u<b;u+=10)r(u,i*7,3,5,'#d39262')
+ }
+ l(42,1,-4,54,4,'#e2a36f');l(202,1,249,58,4,'#d39869');
+ r(43,58,201,23,'#21493d');r(43,58,201,2,'#d5af66');r(43,79,201,2,'#d5af66');
+ g.font='900 16px system-ui';g.fillStyle='#ffedae';g.textAlign='center';g.fillText('PÉKSAROK ABC',144,75);
+ for(let a of [13,229]){r(a-8,157,18,11,'#974d31');e(a,154,12,8,'#457446');for(let i=0;i<5;i++)e(a-8+i*4,153-(i%2)*4,3,3,i%2?'#ffb445':'#f35c57')}
+ g.restore()
+}
+
