@@ -79,7 +79,7 @@ function go(next){
  bye:['','Holnap veszek egy lakatot.','Azért jó kutya!'],
  done:['Hazaértetek!','Szofi bent, a kapu zárva, a kenyér egyben.','Újra játszom']
  };
- bubble=bubbles[next]||null;dialog.classList.toggle('bubble',Boolean(bubble));dialog.style.cssText='';
+ bubble=ride?null:bubbles[next]||null;dialog.classList.toggle('bubble',Boolean(bubble));dialog.style.cssText='';
  if(lines[next]){let [speaker,text,label]=lines[next];
   if(bubble)fillBubble(text);
   else dialog.innerHTML=(speaker?'<small>'+speaker+'</small>':'')+text;action.textContent=label||''}
