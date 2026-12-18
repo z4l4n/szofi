@@ -38,9 +38,9 @@ for(let i=0;i<Object.keys(nodes).length;i++)for(let {a,b,len,dirt} of streets){
  if(cost[a]+len<(cost[b]??Infinity)){cost[b]=cost[a]+len;succ[b]=a}
  if(cost[b]+len<(cost[a]??Infinity)){cost[a]=cost[b]+len;succ[a]=b}
 }
-function nearest(x,y){
+function nearest(x,y,roads=streets){
  let best={d:Infinity};
- for(let road of streets){
+ for(let road of roads){
   const {A,B,len}=road;
   let f=clamp(((x-A[0])*(B[0]-A[0])+(y-A[1])*(B[1]-A[1]))/(len*len),0,1);
   let p=mix(A,B,f),d=Math.hypot(p[0]-x,p[1]-y);
@@ -70,6 +70,32 @@ const labels=[
  [569,407,'Muskátli u.'],[310,491,'Arany János u.'],[504,492,'Klapka u.'],
  [386,350,'Bem József u.'],[207,285,'Alkotmány u.'],[129,486,'Szabadságharcos u.']
 ].map(([x,y,name])=>[...point(x,y),name]);
+// Utcakép a pályahatáron túl. Ezek a szakaszok nem részei a navigációs gráfnak.
+const backdrop=[],exits=[];
+function beyond(w,dirt,points,limit=false){
+ const coords=points.map(p=>typeof p==='string'?nodes[p]:point(...p));
+ for(let i=1;i<coords.length;i++){
+  const A=coords[i-1],B=coords[i],len=distance(A,B);
+  backdrop.push({A,B,len,w,dirt});
+  if(i===1&&limit)exits.push({A,B,len,w})
+ }
+}
+beyond(142,false,['bolt',[61,-85],[68,-189],[45,-310]],true);
+beyond(142,false,['m2',[51,602],[47,840]],true);
+beyond(128,false,['bolt',[-31,30],[-122,30],[-205,32]],true);
+beyond(94,true,['sz',[147,-79],[139,-124]],true);
+beyond(96,false,[[453,39],[462,9],[542,-130],[586,-285]],true);
+beyond(96,false,['ga',[689,-49],[710,-165]],true);
+beyond(124,false,['ga',[841,48],[1002,51]],true);
+beyond(84,true,['g1',[774,335],[826,332],[936,334],[980,329]],true);
+beyond(106,false,['m1',[-31,257],[-122,256],[-254,257]],true);
+beyond(118,false,['m2',[-31,508],[-122,511],[-270,509]],true);
+beyond(97,false,[[-31,-118],[-31,30],[-31,257],[-31,508]]);
+beyond(102,false,[[-122,-126],[-122,30],[-122,256],[-122,511],[-124,760]]);
+beyond(86,true,[[841,48],[840,332]]);
+beyond(90,false,[[51,602],[230,604],[275,603],[282,595],[280,511]]);
+beyond(90,false,[[230,604],[229,800]]);
+const scenery=[...streets,...backdrop],padX=1170,padY=1020,worldWidth=6440,worldHeight=5460;
 function buildMap(atlas){
  const m=document.createElement('canvas');m.width=4080;m.height=3430;
  const g=m.getContext('2d'); g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
@@ -80,20 +106,21 @@ function buildMap(atlas){
  const cells=[[18,20,280,311],[318,53,320,280],[660,40,283,293],[975,40,302,293],[5,376,330,246],[345,373,289,252],[672,379,257,241],[957,403,320,209],[5,635,320,312],[340,638,308,312],[698,637,205,324],[943,639,338,310],[12,974,295,231],[330,982,299,223],[651,971,290,233],[963,982,318,222]];
  function sprite(i,x,y,w){const cell=cells[i],h=w*cell[3]/cell[2];ellipse(x-4,y-4,w*.53,h*.16,'#2c482e54');g.drawImage(atlas,...cell,x-w/2,y-h,w,h)}
 
- const props=[],mw=m.width,mh=m.height;
- rect(0,0,mw,mh,'#a9c76e');
+ const props=[],mw=worldWidth,mh=worldHeight;
+ g.scale(m.width/mw,m.height/mh);g.translate(padX,padY);
+ rect(-padX,-padY,mw,mh,'#a9c76e');
  function field(x,y,w,h,base){
   rect(x,y,w,h,base);for(let i=0;i<w;i+=14)rect(x+i,y,6,h,'#684a2530');
   for(let i=0;i<w*h/350;i++)rect(x+rnd()*w,y+rnd()*h,4+rnd()*6,3,'#ffec9947')
  }
- field(1730,0,895,343,'#94b750');field(2640,0,280,339,'#bcac61');
- field(2070,3140,2010,300,'#bba65b');field(3060,2692,1030,480,'#c7a766');
- for(let i=0;i<2700;i++)ellipse(rnd()*mw,rnd()*mh,13+rnd()*57,7+rnd()*22,rnd()<.5?'#53884835':'#e2dd7842');
- for(let i=0;i<78000;i++)rect(rnd()*mw,rnd()*mh,2+rnd()*6,2,rnd()<.5?'#48643545':'#fff79a55');
+ field(1730,-820,895,1163,'#94b750');field(2640,-820,280,1159,'#bcac61');
+ field(2070,3140,3400,1400,'#bba65b');field(3060,2692,2300,480,'#c7a766');
+ for(let i=0;i<2700;i++)ellipse(rnd()*mw-padX,rnd()*mh-padY,13+rnd()*57,7+rnd()*22,rnd()<.5?'#53884835':'#e2dd7842');
+ for(let i=0;i<78000;i++)rect(rnd()*mw-padX,rnd()*mh-padY,2+rnd()*6,2,rnd()<.5?'#48643545':'#fff79a55');
  const reserved=(x,y)=>(x>350&&x<765&&y>397&&y<775)||(x>homeX&&x<homeX+430&&y>homeY-142&&y<homeY+375)||(x>1530&&x<1990&&y>1540&&y<2040)||(x>1640&&x<2700&&y<348)||(x>2050&&y>3110)||(x>3040&&y>2680)||(x>50&&x<350&&y>1300&&y<1680);
- for(let [x0,x1] of [[-30,346],[348,809],[810,1290],[1290,2035],[2035,2890],[2890,3750],[3750,4130]]){
-  for(let x=x0+155;x<x1-55;x+=156)for(let y=93;y<mh+40;y+=156){
-   const near=nearest(x,y-49);
+ for(let [x0,x1] of [[-1210,-637],[-635,-146],[-146,346],[348,809],[810,1290],[1290,2035],[2035,2890],[2890,3750],[3750,4608],[4610,5350]]){
+  for(let x=x0+155;x<x1-55;x+=156)for(let y=-843;y<mh-padY+40;y+=156){
+   const near=nearest(x,y-49,scenery);
    if(reserved(x,y)||near.d<near.road.w/2+93)continue;
    if(near.d<238&&rnd()<.95){
     rect(x-75,y-136,147,146,rnd()<.55?'#c5bf79':'#91b765');
@@ -110,11 +137,11 @@ function buildMap(atlas){
   line(a+u,b+v,c+u,d+v,width,color)
  }
  g.lineCap='round';
- for(let r of streets){
+ for(let r of scenery){
   for(let k of [-1,1]){strip(r,k*(r.w/2+34),15,'#949479');strip(r,k*(r.w/2+34),11,'#ddd3b7')}
   strip(r,0,r.w+19,'#9b955c');strip(r,0,r.w+13,'#d6c28a')
  }
- for(let dirt of [true,false])for(let r of streets)if(r.dirt===dirt){
+ for(let dirt of [true,false])for(let r of scenery)if(r.dirt===dirt){
   const {w,len,A,B}=r;
   strip(r,0,w,dirt?'#cfb482':w>130?'#838789':'#969491');
   if(dirt)for(let k of [-1,1])strip(r,k*w*.24,11,'#e7cb9c');
@@ -123,12 +150,12 @@ function buildMap(atlas){
    rect(x+o*(A[1]-B[1])/len,y+o*(B[0]-A[0])/len,2+rnd()*5,2,rnd()>.5?'#473c3426':'#fff9c930')
   }
  }
- for(let r of streets){
+ for(let r of scenery){
   let {A,B,w,len}=r;
   for(let k of [-1,1])for(let d=123;d<len-104;d+=97+rnd()*46){
    let [x,y]=mix(A,B,d/len),o=k*(w/2+25);
    x+=(A[1]-B[1])*o/len;y+=(B[0]-A[0])*o/len;
-   if(reserved(x,y)||nearest(x,y).d<w/2+17)continue;
+   if(reserved(x,y)||nearest(x,y,scenery).d<w/2+17)continue;
    if(rnd()<.65)props.push([rnd()<.6?8:11,x,y,53+rnd()*33]);else props.push([12,x,y,40]);
    if(k===1&&rnd()<.55){
     line(x,y,x-13,y-44,5,'#34352643');rect(x-3,y-65,6,65,'#75705e');rect(x,y-65,3,65,'#d0c8a9');
@@ -161,6 +188,15 @@ function buildMap(atlas){
  props.push([6,hx+16,hy,184],[10,hx-74,hy+10,78],[15,hx-36,hy+106,100],[9,hx+132,hy+7,141]);
  for(let i=0;i<21;i++)if(i<9||i>12){rect(hx-116,hy-104+i*11,6,10,'#896042');if(i%4===0)rect(hx-119,hy-107+i*11,10,12,'#517b94')}
  props.sort((a,b)=>a[2]-b[2]).forEach(p=>sprite(...p));
+ // Szaggatott határjelzés, a burkolat megszakítása nélkül.
+ for(const {A,B,len,w} of exits){
+  const u=(B[0]-A[0])/len,v=(B[1]-A[1])/len;
+  g.save();g.translate(A[0]+u*93,A[1]+v*93);g.rotate(Math.atan2(v,u));
+  for(let k=-w/2+6;k<w/2-2;k+=17){
+   line(1,k,1,k+7,7,'#5b402caa');line(0,k,0,k+7,4,'#ffe997')
+  }
+  g.restore()
+ }
  bakery(g,startX+87,startY+89,rect,line,ellipse);
  return m
 }
