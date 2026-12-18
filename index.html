@@ -139,6 +139,8 @@ h1 b{display:block;color:#ffd256;font-size:1.2em}
 #dialog.results .total{grid-column:1/-1;justify-content:center}
 #dialog.results .stars{font-size:30px}
 @media(max-height:510px){#dialog.results{width:290px;max-width:290px!important}#dialog.results #report{gap:2px 16px;font-size:13px}#dialog.results .stars{font-size:24px}}
+#pedal.alarm{animation:alarm .36s infinite alternate ease-in-out;font-size:23px;transform-origin:100% 100%}
+@keyframes alarm{from{background:#ff3b30;color:#fff;transform:scale(1.04);box-shadow:0 4px #322033,0 0 0 0 #ffe14d}to{background:#ffe14d;color:#8e1414;transform:scale(1.2);box-shadow:0 4px #322033,0 0 0 9px #ff3b30b0}}
 </style></head>
 <body><main id="game"><canvas id="screen" aria-label="Biciklizz haza Szofihoz!"></canvas>
 <div id="shade"></div><div id="title"><h1>Kutya<b>kalamajka</b></h1></div>
@@ -151,4 +153,4 @@ h1 b{display:block;color:#ffd256;font-size:1.2em}
 <button class="gold" disabled id="action">Betöltés…</button><button hidden id="easy">Gyakorlás · óra nélkül</button></div>
 <div id="fullTip" class="panel" hidden>iPhone-on a böngésző nem enged teljes képernyőt. Megosztás gomb → „Főképernyőhöz adás”, és onnan indítva teljes képernyős.</div>
 <div id="timeout" hidden><div class="panel"><small id="modeTitle">Időfutam</small><span id="reason"></span><span id="advice"></span><button class="gold" id="retry">Újra a bolttól</button><button id="practice">Folytatás időkorlát nélkül</button></div></div><div id="pauseBox" hidden><div class="panel">Pihenő<div id="guide"></div><button id="resume" class="gold">Folytatás</button><button id="restart">Elölről</button></div></div>
-</main><script src="terkep.js?v=9"></script><script src="zene.js?v=9"></script><script src="jatek.js?v=9"></script></body></html>
+</main><script src="terkep.js?v=10"></script><script src="zene.js?v=10"></script><script src="jatek.js?v=10"></script></body></html>

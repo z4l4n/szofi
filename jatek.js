@@ -61,7 +61,7 @@ function go(next){
  show('title',intro);show('task',moving||next==='gate');show('pause',!intro&&!finish);
  show('ride',moving);show('help',moving);show('shade',!moving);
  show('lives',ride);show('lanes',ride);show('pad',chase);show('score',ride);show('easy',intro);show('timeout',false);expired=false;
- pedal.classList.remove('braking');$('task').classList.remove('hit');action.style.background='';
+ pedal.classList.remove('braking','alarm');$('task').classList.remove('hit');action.style.background='';
  music.song(ride?'bringa':chase||['enter','gate','escape'].includes(next)?'fogocska':'haza');music.rush(next==='gate'?1.3:1);music.quiet(false);show('call',chase);call.disabled=false;pedal.disabled=false;pedal.textContent=ride?'Tekerés':'Virsli 🌭';
  show('petHand',next==='hello');show('action',!moving&&!['arrival','hello','enter','escape','closing'].includes(next));
  $('bottom').classList.toggle('talking',!intro&&!moving);$('task').classList.toggle('danger',next==='gate');
@@ -353,7 +353,9 @@ function rideHud(){
   el.classList.toggle('selected',can?nav.ids[1]===can.id:Boolean(side)&&lane===side&&!options.length);
   el.classList.toggle('can',Boolean(can));el.classList.toggle('off',!side&&!can)
  }
- pedal.classList.toggle('braking',hold);pedal.textContent=hold?'Fék':'Tekerés';
+ // Cica jön: a Fék gomb villog, amíg meg nem nyomod.
+ const alarm=hold&&events.some(e=>e.type==='cica'&&e.cat&&!e.done&&Math.hypot(e.x-x,e.y-y)<380);
+ pedal.classList.toggle('braking',hold);pedal.classList.toggle('alarm',alarm);pedal.textContent=alarm?'FÉK!':hold?'Fék':'Tekerés';
  help.textContent=started?'':isPhone()?'Nyomj meg egy nyilat, és indulsz! A bicaj magától megy, te kormányzol. A cicánál fékezz!':'Nyomj meg egy nyilat, és indulsz! A bicaj magától megy, te kormányzol. Szóköz: fék a cicánál.'
 }
 
