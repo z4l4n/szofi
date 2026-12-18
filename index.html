@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Kutyakalamajka</title><meta name="theme-color" content="#183832"><meta name="robots" content="noindex,nofollow">
+<title>Kutyakalamajka</title><meta name="theme-color" content="#183832"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Kutyakalamajka"><meta name="robots" content="noindex,nofollow">
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 body{margin:0;overflow:hidden;background:#183832;color:#fff7d7;font:700 17px/1.26 system-ui,sans-serif}
@@ -124,15 +124,26 @@ h1 b{display:block;color:#ffd256;font-size:1.2em}
 @keyframes nod{to{transform:translateY(5px)}}
 @keyframes stroke{from{transform:rotate(-15deg) translateX(-5px)}to{transform:rotate(15deg) translateX(5px)}}
 @media(max-height:510px){#dialog.bubble{font-size:15px;padding:8px 15px 9px;max-width:min(300px,44vw)!important}#petHand svg{width:44px}#petHand .down{width:26px}}
+#lanes{display:grid;grid-template-columns:repeat(3,auto);gap:5px;touch-action:none}
+#lanes[hidden]{display:none}
+#lanes button{width:56px;height:52px;font-size:28px;transition:opacity .15s}
+#d2{grid-area:1/2}#d3{grid-area:2/1}#d1{grid-area:2/3}#d0{grid-area:3/2}
+#lanes .off{opacity:.45}#lanes .can,#lanes .selected{color:#252638;text-shadow:none}#lanes .can{background:#fff;outline:4px solid #ffcf53}#lanes .selected{background:#63e4ab}
+@media(max-height:510px){#lanes button{width:50px;height:43px;font-size:23px}}
+#fullTip{position:absolute;top:76px;right:12px;max-width:min(300px,84vw);font-size:15px;z-index:5;text-align:left;pointer-events:auto}
+#task:has(#road[hidden]){min-width:0;padding:7px 13px 9px}
+#task:has(#road[hidden]) #score{margin:0;font-size:19px;gap:16px}
+#task:has(#road[hidden]) #progress{margin-top:5px}
 </style></head>
 <body><main id="game"><canvas id="screen" aria-label="Biciklizz haza Szofihoz!"></canvas>
 <div id="shade"></div><div id="title"><h1>Kutya<b>kalamajka</b></h1></div>
 <button id="petHand" aria-label="Megsimogatom Szofit" hidden><svg viewBox="-1.5 -1.5 27 27"><path d="M23 5.5V20c0 2.2-1.8 4-4 4h-7.3c-1.08 0-2.1-.43-2.85-1.19L1 14.83s1.26-1.23 1.3-1.25c.22-.19.49-.29.79-.29.22 0 .42.06.6.16.04.01 4.31 2.46 4.31 2.46V4c0-.83.67-1.5 1.5-1.5S11 3.17 11 4v7h1V1.5c0-.83.67-1.5 1.5-1.5S15 .67 15 1.5V11h1V2.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5V11h1V5.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5z"/></svg><svg class="down" viewBox="0 0 30 22"><path d="M4 4H26L15 18Z"/></svg></button>
 <div id="top"><div id="left"><div id="lives" role="img" aria-label="Életek" hidden><svg id="heart0" viewBox="0 0 24 23"><path d="M12 21.5C5 16.5 1.5 12.6 1.5 8A5.6 5.6 0 0 1 12 5.2 5.6 5.6 0 0 1 22.5 8C22.5 12.6 19 16.5 12 21.5Z"/><path class="glint" d="M5 8.2A2.6 2.6 0 0 1 7.6 5.4"/></svg><svg id="heart1" viewBox="0 0 24 23"><path d="M12 21.5C5 16.5 1.5 12.6 1.5 8A5.6 5.6 0 0 1 12 5.2 5.6 5.6 0 0 1 22.5 8C22.5 12.6 19 16.5 12 21.5Z"/><path class="glint" d="M5 8.2A2.6 2.6 0 0 1 7.6 5.4"/></svg><svg id="heart2" viewBox="0 0 24 23"><path d="M12 21.5C5 16.5 1.5 12.6 1.5 8A5.6 5.6 0 0 1 12 5.2 5.6 5.6 0 0 1 22.5 8C22.5 12.6 19 16.5 12 21.5Z"/><path class="glint" d="M5 8.2A2.6 2.6 0 0 1 7.6 5.4"/></svg></div><div id="task" class="panel" hidden><small id="road"></small><span id="hint"></span><div id="score" hidden><b id="clock"></b><span id="chain"></span></div><div id="progress"><div></div></div></div></div>
-<div id="tools"><button id="sound" aria-label="Hang"></button><button id="pause" aria-label="Szünet" hidden><svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></button></div></div>
+<div id="tools"><button id="full" aria-label="Teljes képernyő" hidden><svg viewBox="0 0 24 24"><path d="M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z"/></svg></button><button id="sound" aria-label="Hang"></button><button id="pause" aria-label="Szünet" hidden><svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></button></div></div>
 <div id="bottom"><div id="dialog" class="panel" aria-live="polite" hidden></div>
 <div id="help" hidden></div>
-<div id="ride" hidden><div id="pad" aria-label="Kormányzás"><div id="knob"></div></div><div id="moveButtons"><div id="lanes" hidden><button id="minus" aria-label="Felfelé">↑</button><button id="plus" aria-label="Lefelé">↓</button></div><button id="call" hidden>Szofi, ide!</button><button id="pedal" class="gold">Tekerés</button></div></div>
+<div id="ride" hidden><div id="pad" aria-label="Kormányzás"><div id="knob"></div></div><div id="lanes" hidden><button id="d2" aria-label="Felfelé">↑</button><button id="d3" aria-label="Balra">←</button><button id="d1" aria-label="Jobbra">→</button><button id="d0" aria-label="Lefelé">↓</button></div><div id="moveButtons"><button id="call" hidden>Szofi, ide!</button><button id="pedal" class="gold">Tekerés</button></div></div>
 <button class="gold" disabled id="action">Betöltés…</button><button hidden id="easy">Gyakorlás · óra nélkül</button></div>
+<div id="fullTip" class="panel" hidden>iPhone-on a böngésző nem enged teljes képernyőt. Megosztás gomb → „Főképernyőhöz adás”, és onnan indítva teljes képernyős.</div>
 <div id="timeout" hidden><div class="panel"><small id="modeTitle">Időfutam</small><span id="reason"></span><span id="advice"></span><button class="gold" id="retry">Újra a bolttól</button><button id="practice">Folytatás időkorlát nélkül</button></div></div><div id="pauseBox" hidden><div class="panel">Pihenő<div id="guide"></div><button id="resume" class="gold">Folytatás</button><button id="restart">Elölről</button></div></div>
-</main><script src="terkep.js?v=7"></script><script src="zene.js?v=7"></script><script src="jatek.js?v=7"></script></body></html>
+</main><script src="terkep.js?v=8"></script><script src="zene.js?v=8"></script><script src="jatek.js?v=8"></script></body></html>

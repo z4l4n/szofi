@@ -55,6 +55,24 @@ function navigation(x,y){
  while(id){let q=nodes[id];left+=distance(route.at(-1),q);route.push(q);id=succ[id]}
  return {road,route,left}
 }
+// A bicaj mindig előre halad. togo: mennyi van még hátra, ha az első csomópontból a másodikba érsz.
+const links={},togo={};
+for(const {a,b} of streets){(links[a]??=[]).push(b);(links[b]??=[]).push(a)}
+const roadOf=(a,b)=>paths[a+'-'+b]||paths[b+'-'+a];
+function ways(from,to){const on=links[to].filter(id=>id!==from&&links[id].length>1);return on.length?on:[from]}
+const junction=id=>links[id].filter(n=>links[n].length>1).length>2;
+const viaCost=(a,b)=>roadOf(a,b).len*(roadOf(a,b).dirt?1.08:1)+(togo[a+'-'+b]??Infinity);
+for(let i=0;i<60;i++)for(const a in links)for(const b of links[a])togo[a+'-'+b]=b==='haza'?0:Math.min(...ways(a,b).map(n=>viaCost(b,n)));
+function bestWay(from,to){return ways(from,to).reduce((p,n)=>viaCost(to,n)<viaCost(to,p)?n:p)}
+// 0 le, 1 jobbra, 2 fel, 3 balra
+function heading(a,b){const u=nodes[b][0]-nodes[a][0],v=nodes[b][1]-nodes[a][1];return Math.abs(u)>Math.abs(v)?(u>0?1:3):(v>0?0:2)}
+function navigate(leg,turn){
+ const ids=[leg.b];let from=leg.a,next=turn;
+ while(ids.at(-1)!=='haza'&&ids.length<40){const at=ids.at(-1),n=next||bestWay(from,at);next=null;from=at;ids.push(n)}
+ const road=roadOf(leg.a,leg.b),p=mix(nodes[leg.a],nodes[leg.b],leg.s/road.len),route=[p,p];let left=0;
+ for(const id of ids){left+=distance(route.at(-1),nodes[id]);route.push(nodes[id])}
+ return {road,route,left,ids}
+}
 function along(route,s){
  for(let i=1;i<route.length;i++){
   const len=distance(route[i-1],route[i]);
