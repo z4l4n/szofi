@@ -464,7 +464,7 @@ function spawnCar(speed){
  // A sarok előtt maradjon idő kanyarodni.
  let far2=0;for(let i=2;i<full.length;i++){far2+=distance(full[i-1],full[i]);if(junction(ids[i-2])&&far2-d>-40&&far2-d<190)return false}
  const busy=events.filter(e=>!e.done&&Math.hypot(e.x-m[0],e.y-m[1])<145);
- if(busy.some(e=>!e.side||e.type==='auto'))return false;
+ if(busy.some(e=>!e.side)||events.some(e=>!e.done&&e.type==='auto'&&Math.hypot(e.x-m[0],e.y-m[1])<250))return false;
  const sideOf=k=>k*(vert?-Math.sign(m[1]-n[1]):Math.sign(m[0]-n[0]));
  let k=Math.random()<.62?1:-1;
  if(busy.some(e=>e.side!==sideOf(k)))k*=-1;

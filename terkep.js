@@ -1,9 +1,9 @@
 'use strict';
 // A csomópontok a kapott térkép síkjában. A koordinátákat csak egyszer méretezzük.
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
-// A hosszú, üres utcaszakaszok közepe kimarad, a sarkok környéke változatlan.
+// Kelet-nyugati irányban a hosszú, üres szakaszok közepe kimarad, észak-déliben minden egyformán rövidül, így a Klapka utca arányai valódiak.
 const cut=(v,from,to,by)=>v<=from?v:v>=to?v-by:from+(v-from)*(to-from-by)/(to-from);
-const wx=x=>cut(cut(x,3050,3420,350),2220,2590,350),wy=y=>cut(y,780,1290,500);
+const wx=x=>cut(cut(x,3050,3420,350),2220,2590,350),wy=y=>y<240?y:240+(y-240)*.806;
 const point=(x,y)=>[Math.round(wx(x*5.45+26)),Math.round(wy(y*5.45+240))];
 const nodes={
  bolt:[60,30],sz:[145,31],alk:[234,34],bem:[371,37],kl:[530,40],ga:[687,43],
@@ -132,7 +132,7 @@ function placeSigns(){
    if(!blocked(a,b,w))found.push({a,b,w,name,vert,side,road:r,x:vert?x+side*edge:x,y:vert?y:y+side*edge,cost:Math.min(d,r.len-d)+(side===(vert?1:-1)?0:70),end:d<r.len/2})
   }
   found.sort((p,o)=>p.cost-o.cost);
-  const first=found[0];if(!first)continue;
+  const first=found.find(f=>!signs.some(s=>s.name===name&&Math.hypot(s.a-f.a,s.b-f.b)<420));if(!first)continue;
   signs.push(first);
   const other=r.len>1000&&found.find(f=>f.end!==first.end&&!blocked(f.a,f.b,f.w));
   if(other)signs.push(other)
@@ -158,10 +158,21 @@ function buildMap(atlas){
   for(let i=0;i<w*h/350;i++)rect(x+rnd()*w,y+rnd()*h,4+rnd()*6,3,'#ffec9947')
  }
  land(1730,-820,895,1163,'#94b750');land(2640,-820,280,1159,'#bcac61');
- land(2070,3140,3400,1400,'#bba65b');land(3060,2692,2300,480,'#c7a766');
+ land(2070,3140,3400,1900,'#bba65b');land(3060,2692,2300,480,'#c7a766');
  for(let i=0;i<2700;i++)ellipse(rnd()*mw-padX,rnd()*mh-padY,13+rnd()*57,7+rnd()*22,rnd()<.5?'#53884835':'#e2dd7842');
  for(let i=0;i<78000;i++)rect(rnd()*mw-padX,rnd()*mh-padY,2+rnd()*6,2,rnd()<.5?'#48643545':'#fff79a55');
- const reserved=(x,y)=>(x>350&&x<765&&y>397&&y<775)||(x>homeX&&x<homeX+430&&y>homeY-142&&y<homeY+375)||(x>1530&&x<1990&&y>wy(1540)&&y<wy(2040))||(x>1640&&x<wx(2700)&&y<348)||(x>2050&&y>wy(3110))||(x>homeX+164&&y>wy(2680))||(x>50&&x<350&&y>wy(1300)&&y<wy(1680));
+ // A Klapka utca a műholdkép szerint: oldal (-1 nyugat), méter a Köztársaság utcától, rajz, szélesség, távolság az úttól.
+ const klapka={
+  y:s=>nodes.kl[1]+s*5.43,x:s=>nodes.kl[0]+(nodes.k1[0]-nodes.kl[0])*Math.min(1,s/241),
+  near:(x,y)=>x>nodes.kl[0]-270&&x<nodes.kl[0]+250&&y>nodes.kl[1]+66&&y<nodes.k3[1]-30,
+  houses:[[-1,21,2,112],[-1,47,2,112],[-1,62,1,128],[-1,78,0,102],[-1,99,1,132],[-1,120,5,108],[-1,138,0,98,136],[-1,157,2,116],[-1,175,2,116],[-1,193,1,136],[-1,215,3,112],[-1,254,1,176,186],[-1,273,5,114],[-1,305,0,106],
+   [1,21,4,118],[1,47,1,128],[1,77,2,106],[1,102,0,104],[1,120,2,104],[1,139,5,116],[1,158,1,120],[1,176,2,110],[1,194,2,112],[1,284,4,136]],
+  trees:[[-1,9,8,96,150],[-1,9,9,80,225],[-1,33,12,48,96],[-1,70,8,82,100],[-1,88,11,78,215],[-1,84,8,90,245],[-1,110,8,86,235],[-1,129,11,72,225],[-1,166,12,50,98],[-1,184,11,74,232],[-1,203,12,50,104],[-1,229,8,88,110],[-1,229,11,80,190],
+   [-1,262,8,84,105],[-1,262,9,78,250],[-1,281,11,70,235],[-1,297,12,48,100],[-1,312,8,72,235],
+   [1,32,13,62,125],[1,32,13,62,190],[1,52,8,66,92],[1,70,8,62,90],[1,88,11,70,205],[1,111,8,74,98],[1,129,13,66,120],[1,129,8,78,190],[1,148,12,52,96],[1,166,13,56,102],[1,185,8,72,96],[1,212,8,104,120],[1,214,9,96,200],[1,224,8,108,150],[1,229,11,92,225],[1,280,8,84,96],[1,291,13,62,100]],
+  hedge:[[248,-1,108,250],[262,-1,200,250]],drives:[[-1,30],[-1,55],[-1,149],[-1,253],[-1,263],[-1,274],[-1,297],[1,66],[1,149],[1,167],[1,274]]
+ };
+ const reserved=(x,y)=>(x>350&&x<765&&y>397&&y<775)||(x>homeX&&x<homeX+430&&y>homeY-142&&y<homeY+375)||(x>1530&&x<1990&&y>wy(1540)&&y<wy(2040))||(x>1640&&x<wx(2700)&&y<348)||klapka.near(x,y)||(x>2050&&y>wy(3110))||(x>homeX+164&&y>wy(2680))||(x>50&&x<350&&y>wy(1300)&&y<wy(1680));
  for(let [x0,x1] of [[-1210,-637],[-635,-146],[-146,346],[348,809],[810,1290],[1290,2035],[2035,2890],[2890,3750],[3750,4608],[4610,5350]].map(a=>a.map(wx))){
   for(let x=x0+155;x<x1-55;x+=156)for(let y=-843;y<mh-padY+40;y+=156){
    const near=nearest(x,y-49,scenery);
@@ -180,6 +191,21 @@ function buildMap(atlas){
   let {A:[a,b],B:[c,d],len}=r,u=(b-d)*offset/len,v=(c-a)*offset/len;
   line(a+u,b+v,c+u,d+v,width,color)
  }
+ for(const side of [-1,1])for(let s=14;s<(side<0?322:306);s+=17.5){
+  if(side<0?s>232&&s<246:s>232&&s<250)continue;
+  const x=klapka.x(s)+side*178,y=klapka.y(s);
+  rect(x-82,y-44,164,90,side>0&&s>248&&s<272?'#a9b568':['#b9bb74','#9dbb66','#c0b67c','#94b45f'][Math.floor(rnd()*4)]);
+  if(rnd()<.45&&s<235)for(let j=0;j<5;j++)rect(x+side*34-30+j*13,y-38,6,60,'#6f8a45');
+  rect(x-82,y+44,164,4,'#795738');rect(x-82,y+43,164,2,'#d7ad6c')
+ }
+ {
+  const oval=(x,y,w,h,c,k)=>{g.strokeStyle=c;g.lineWidth=k;g.beginPath();g.ellipse(x,y,w,h,0,0,7);g.stroke()};
+  // Üres telek a kanyarnál, körbeautózott nyommal.
+  const x=klapka.x(350)-196,y=klapka.y(357);
+  rect(x-112,klapka.y(327),218,klapka.y(376)-klapka.y(327),'#b9ad72');
+  for(let i=0;i<500;i++)rect(x-110+rnd()*212,klapka.y(327)+rnd()*258,4+rnd()*5,2,rnd()<.5?'#8f9a5455':'#dccb9060');
+  oval(x,y,66,50,'#8c8a55',13);oval(x,y,66,50,'#a89c66',5);oval(x+4,y+2,38,27,'#a3986088',5)
+ }
  g.lineCap='round';
  for(let r of scenery){
   for(let k of [-1,1]){strip(r,k*(r.w/2+34),15,'#949479');strip(r,k*(r.w/2+34),11,'#ddd3b7')}
@@ -187,7 +213,7 @@ function buildMap(atlas){
  }
  for(let dirt of [true,false])for(let r of scenery)if(r.dirt===dirt){
   const {w,len,A,B}=r;
-  strip(r,0,w,dirt?'#cfb482':w>130?'#838789':'#969491');
+  strip(r,0,w,dirt?'#cfb482':w>130?'#838789':r.name==='Klapka utca'||r.name==='Arany János utca'?'#b0a794':'#969491');
   if(dirt)for(let k of [-1,1])strip(r,k*w*.24,11,'#e7cb9c');
   for(let j=0;j<len*1.65;j++){
    let [x,y]=mix(A,B,rnd()),o=(rnd()-.5)*w;
@@ -209,10 +235,26 @@ function buildMap(atlas){
    }
   }
  }
+ for(const [side,s] of klapka.drives){const x=klapka.x(s)+side*62,y=klapka.y(s);rect(side>0?x:x-62,y-12,62,24,'#b9a883');rect(side>0?x:x-62,y-10,62,20,'#dccfae')}
+ // A két fehér fóliasátor és a hosszú pajta.
+ for(const i of [0,1]){
+  const x=klapka.x(140)-284+i*52,y=klapka.y(146);
+  rect(x-22,y-66,46,70,'#3f5a3455');rect(x-24,y-72,46,72,'#dfe5e2');rect(x-24,y-72,12,72,'#f7faf7');rect(x+12,y-72,10,72,'#b9c4c2');
+  for(let j=0;j<5;j++)rect(x-24,y-68+j*16,46,2,'#aab6b4');
+  g.fillStyle='#eef3f0';g.beginPath();g.arc(x-1,y,23,Math.PI,0);g.fill();rect(x-7,y-15,12,15,'#8fa09c')
+ }
+ {
+  const x=klapka.x(288)-272,y=klapka.y(291);
+  rect(x-4,y-18,150,26,'#2c482e55');rect(x-8,y-22,150,26,'#b9b3a2');rect(x-12,y-56,158,36,'#6f7f8a');
+  for(let j=0;j<11;j++)rect(x-12+j*14.4,y-56,2,36,'#5c6b75');rect(x-12,y-57,158,4,'#93a2ab');rect(x+50,y-19,34,23,'#5b4a3c')
+ }
+ for(const [side,s,i,w,off=152] of klapka.houses)props.push([i,klapka.x(s)+side*off,klapka.y(s)+44,w]);
+ for(const [side,s,i,w,off] of klapka.trees)props.push([i,klapka.x(s)+side*off,klapka.y(s)+20,w]);
+ for(const [s,side,from,to] of klapka.hedge)for(let o=from;o<=to;o+=30)props.push([13,klapka.x(s)+side*o,klapka.y(s)-(s<255?38:-30),44]);
  // Útburkolati jelek és a kisebb ABC a Puskin utcánál.
  for(let i=0;i<8;i++)rect(startX-64+i*17,startY+96,10,40,'#efeaca');
  for(let i=0;i<7;i++)rect(startX+94,startY-56+i*17,34,10,'#efeaca');
- props.push([7,197,wy(1565),186],[15,193,wy(1612),83],[8,109,wy(1422),123],[9,740,696,103]);
+ props.push([7,197,wy(1565),186],[15,193,wy(1612),83],[8,109,wy(1422),123],[9,740,wy(696),103]);
  // Játszótér hintával és csúszdával.
  let [jx,jy]=point(325,307);
  ellipse(jx,jy,144,55,'#e4cb86');
