@@ -70,7 +70,7 @@ function go(next){
  intro:['','','Időfutam · '+LIMIT+' mp'],
  arrival:['','Szofi?! Hát te meg mit keresel itt kint?'],
  hello:['A kapu előtt','Na gyere ide, te szökevény!','Megsimogatom'],
- pet:['Szofi','Vau! (Fordítás: kapj el!)','Na, befelé!'],
+ pet:['Szofi','Vau! Vau!','Na, befelé!'],
  enter:['','Szofi beszalad.'],
  gate:['A kiskapu','Gyorsan, mielőtt megint meglóg!','Becsukom a kaput'],
  escape:['Hoppá!','Már megint meglógott!'],
@@ -103,8 +103,8 @@ function go(next){
  if(next==='escape'){escapes++;tune(440,349,294)}
  if(finish){
   const found=treats.filter(e=>e.done).length,stars=Number(timed)+Number(timed&&lives===3)+Number(timed&&found>=2);
-  const stats=[['Bicikliút',raceTime.toFixed(1)+' mp'],['Hibátlan sorozat',record+' db'],['Megmaradt szívek',lives+' / 3'],['Mellékutcás kincsek',found+' db'],['Újabb szökések',escapes],['Idegösszeomlások',escapes+mistakes],['Szofi bűntudata','0%']];
-  dialog.innerHTML+='<div id="report"><div>Csillagok <b class="stars">'+'★'.repeat(stars)+'☆'.repeat(3-stars)+'</b></div>'+stats.map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+'</div>'
+  const stats=[['Idő',raceTime.toFixed(1)+' mp'],['Szívek',lives+' / 3'],['Kincsek',found+' / 3'],['Sorozat',record+' db'],['Szökések',escapes],['Bűntudat','0%']];
+  dialog.innerHTML+='<div id="report"><div class="total"><b class="stars">'+'★'.repeat(stars)+'☆'.repeat(3-stars)+'</b></div>'+stats.map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+'</div>'
  }
 }
 function interact(){
@@ -197,10 +197,10 @@ let storyTold=false;
 const NOTICE=1.15;
 // Telefonon fele annyit látni előre és ujjal lassabb a váltás, ezért külön tempót kap.
 const tunings={
- pc:{limit:26,speed:255,boost:5,easySpeed:190,car:125,easyCar:90,gap:1.9,easyGap:3.4,herds:5,zone:70,easyZone:78,dog:320,easyDog:275,turn:1,easyTurn:.88,window:.7,easyWindow:1.2,trick:1.1,dash:.5,loses:true,gate:2.4,easyGate:3.6,freeze:1.9},
- phone:{limit:34,speed:192,boost:3,easySpeed:150,car:92,easyCar:74,gap:2.9,easyGap:4.4,herds:4,zone:86,easyZone:104,dog:245,easyDog:175,turn:.78,easyTurn:.62,window:1.25,easyWindow:1.8,trick:2.3,dash:.25,loses:false,gate:3.3,easyGate:4.5,freeze:2.6}
+ pc:{limit:27,speed:240,boost:5,easySpeed:179,car:125,easyCar:90,gap:1.9,easyGap:3.4,herds:5,zone:70,easyZone:78,dog:320,easyDog:275,turn:1,easyTurn:.88,window:.7,easyWindow:1.2,trick:1.1,dash:.5,loses:true,gate:2.4,easyGate:3.6,freeze:1.9},
+ phone:{limit:36,speed:180,boost:3,easySpeed:141,car:92,easyCar:74,gap:2.9,easyGap:4.4,herds:4,zone:86,easyZone:104,dog:245,easyDog:175,turn:.78,easyTurn:.62,window:1.25,easyWindow:1.8,trick:2.3,dash:.25,loses:false,gate:3.3,easyGate:4.5,freeze:2.6}
 };
-let tuning=tunings.pc,LIMIT=26,HERDS=5;
+let tuning=tunings.pc,LIMIT=27,HERDS=5;
 function isPhone(){return matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<500}
 function adapt(){tuning=tunings[isPhone()?'phone':'pc'];LIMIT=tuning.limit;HERDS=tuning.herds}
 const tuned=(hard,easy)=>timed?tuning[hard]:tuning[easy];
@@ -889,10 +889,16 @@ function homeScene(){
 
  if(W/H<1.17)z=Math.max(W/1536,Math.min(H/1024,W/870));
  const sceneH=1024*z,sceneW=1536*z;
- const offsetY=sceneH<H?(H-sceneH)*(intro?.51:done&&H<720?.2:.43):clamp(H*(intro?.68:.66)-z*764,H-sceneH,0);
- const left=clamp(W*.5-z*(wide&&!intro?925:800),W-sceneW,0);
+ let offsetY=sceneH<H?(H-sceneH)*(intro?.51:done&&H<720?.2:.43):clamp(H*(intro?.68:.66)-z*764,H-sceneH,0);
+ let left=clamp(W*.5-z*(wide&&!intro?925:800),W-sceneW,0);
+ // A záró doboz ne takarja el őket: álló képen a jelenet fölé, fekvőn mellé kerül.
+ if(done){
+  const box=dialog.getBoundingClientRect();
+  if(box.left<W*.3)offsetY=Math.min(offsetY,Math.max(box.top-12-835*z,70-385*z));
+  else left=clamp(Math.min(left,box.left-16-935*z),W-sceneW,0)
+ }
  ctx.fillStyle='#193e37';ctx.fillRect(0,0,W,H);
- if(sceneH<H){
+ if(sceneH<H&&offsetY>0){
   const sky=ctx.createLinearGradient(0,0,0,offsetY);
   sky.addColorStop(0,'#1c5e87');sky.addColorStop(1,'#73bcf4');ctx.fillStyle=sky;ctx.fillRect(0,0,W,offsetY+1);
   ctx.fillStyle='#fffbda99';
@@ -926,7 +932,7 @@ function homeScene(){
    const f=Math.min(1,(t-NOTICE)/.22);
    ctx.save();ctx.translate(625,556);ctx.scale(f*(1+.45*Math.sin(f*Math.PI))*2.5,f*(1+.45*Math.sin(f*Math.PI))*2.5);alertSign(0,0,'!');ctx.restore()
   }
-  for(let [d,delay] of hearts){let f=(t-delay)%2.4;if(f>0){ctx.globalAlpha=1-f/2.4;heart(808+d+10*Math.sin(f*3),(done?476:646)-f*112,27+f*6)}}ctx.globalAlpha=1;
+  for(let [d,delay] of hearts){let f=(t-delay)%2.4;if(f>0){ctx.globalAlpha=1-f/2.4;heart(808+d+10*Math.sin(f*3),(done?372:646)-f*112,27+f*6)}}ctx.globalAlpha=1;
  }
  if(!intro&&(['gate','closing','talk','bye','done'].includes(stage)||stage==='enter'&&t>1.61)){
   ctx.drawImage(home,658,578,89,158,658,578,89,158);
