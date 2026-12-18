@@ -1130,7 +1130,7 @@ function gateClose(swing,drop){
 }
 // Párbeszédes képek kézikonzolos stílusban: nagy szereplők, alul keretes szövegdoboz.
 let page=0;
-const CARD=2.5,LETTERS=42;
+const CARD=3.4,LETTERS=42;
 const story={
  mom:[['mama','Zalán! Elfogyott a kenyér.'],['mama','Ugorj el a boltba, de siess, mert kihűl a leves.'],['Zalán','Miért mindig én?'],['mama','Mert Szofi nem tud biciklizni.']],
  later:[],
@@ -1181,15 +1181,39 @@ function storyScene(){
  let rest=typed;rows.forEach((r,i)=>{ctx.fillText(r.slice(0,Math.max(0,rest)),bx+25,by+font*1.95+i*font*1.4);rest-=r.length+1});
  if(!busy){const y0=by+boxH-27+Math.sin(time*7)*3;ctx.fillStyle='#d9534a';ctx.beginPath();ctx.moveTo(bx+bw-42,y0-6);ctx.lineTo(bx+bw-24,y0-6);ctx.lineTo(bx+bw-33,y0+5);ctx.fill()}
 }
-// „5 perc múlva”: pörgő óra.
+// „5 perc múlva”: kis felbontásban rajzolt, kockás kép, csatakezdős sávos átmenettel.
+let pixels;
 function laterCard(){
- const s=Math.min(W,H),r=s*.15,cy=H*.4;
- ctx.fillStyle='#1d2b53';ctx.fillRect(0,0,W,H);
- for(let i=9;i>0;i--){ctx.fillStyle=i%2?'#24366a':'#1d2b53';ctx.beginPath();ctx.arc(W/2,cy,Math.hypot(W,H)*(i/9+time*.05%.22),0,7);ctx.fill()}
- ctx.beginPath();ctx.arc(W/2,cy,r,0,7);ctx.fillStyle='#fffdf2';ctx.fill();ctx.lineWidth=r*.14;ctx.strokeStyle='#ffd84a';ctx.stroke();
- const hand=(a,l,w,c)=>{ctx.beginPath();ctx.moveTo(W/2,cy);ctx.lineTo(W/2+Math.sin(a)*l,cy-Math.cos(a)*l);ctx.lineWidth=w;ctx.lineCap='round';ctx.strokeStyle=c;ctx.stroke()},f=1-(1-clamp(t/1.7,0,1))**2;
- hand(.6+f*.5,r*.48,r*.11,'#2a2340');hand(f*(Math.PI*4+Math.PI/6),r*.74,r*.08,'#d9534a');
- const size=Math.min(W*.13,H*.15,84);ctx.font='italic 1000 '+size+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=size*.24;ctx.strokeStyle='#0c1330';ctx.strokeText('5 perc múlva…',W/2,cy+r+size*1.25);ctx.fillStyle='#ffe27a';ctx.fillText('5 perc múlva…',W/2,cy+r+size*1.25)
+ const p=Math.max(2,Math.round(Math.min(W,H)/150)),w=Math.ceil(W/p),h=Math.ceil(H/p);
+ pixels||=document.createElement('canvas');if(pixels.width!==w||pixels.height!==h){pixels.width=w;pixels.height=h}
+ const g=pixels.getContext('2d'),R=(a,b,c,d,color)=>{g.fillStyle=color;g.fillRect(Math.round(a),Math.round(b),Math.round(c),Math.round(d))};
+ g.imageSmoothingEnabled=false;
+ const boxH=46,road=h-boxH-Math.max(16,h*.14),sky=Math.min(road-30,h*.5);
+ // Égbolt sávokban, dombok, házsor és út, ami a bicaj alatt fut.
+ ['#68b8f8','#88c8f8','#a8d8f8','#c8e8f8'].forEach((c,n)=>R(0,n*road/4,w,road/4+1,c));
+ for(let n=0;n<5;n++){const a=((n*61-t*7)%(w+60)+w+60)%(w+60)-40,b=10+n*23%Math.max(20,sky*.5);R(a,b+4,34,6,'#f8f8f8');R(a+6,b,18,12,'#f8f8f8')}
+ for(let a=0;a<w;a+=2){const b=Math.round(12+7*Math.sin((a+t*14)/17)+4*Math.sin((a+t*14)/7));R(a,road-20-b,2,b+20,'#78c850')}
+ for(let n=-1;n<w/46+1;n++){const a=n*46-(t*46)%46;R(a+4,road-27,28,20,'#f8e8b0');R(a+4,road-27,28,1,'#503828');for(let k=0;k<7;k++)R(a+1+k*2,road-28-k,34-k*4,1,k%2?'#d85838':'#b84030');R(a+9,road-20,6,6,'#5898d8');R(a+21,road-19,6,12,'#805030')}
+ R(0,road-7,w,8,'#58a838');R(0,road,w,h-road,'#a8a8b0');R(0,road,w,1,'#585868');R(0,road+12,w,1,'#f8f8f8');for(let a=-12;a<w;a+=12)R(a+12-(t*90)%12,road+6,6,1,'#e8e8e8');
+ const bx=w*.5-18+Math.sin(t*2)*4,crop=[[0,1,2,1][Math.floor(t*9)%4]*500+50,520,440,487];const by=road-31+Math.floor(t*9)%2;
+ // Odafelé még üres a kosár.
+ g.save();g.beginPath();g.rect(0,0,w,h);g.rect(Math.round(bx)+23,by+11,13,7);g.clip('evenodd');g.drawImage(cycle,...crop,Math.round(bx),by,38,42);g.restore();
+ // Óra
+ const cx=Math.round(w/2),cy=Math.round(Math.max(24,sky*.42)),f=clamp((t-.75)/1.5,0,1),turn=1-(1-f)**2;
+ for(const [r,c] of [[17,'#303048'],[15,'#f8d030'],[12,'#303048'],[11,'#f8f8f8']])for(let b=-r;b<=r;b++){const q=Math.floor(Math.sqrt(r*r-b*b));R(cx-q,cy+b,q*2+1,1,c)}
+ for(let n=0;n<12;n++)R(cx+Math.sin(n*Math.PI/6)*9,cy-Math.cos(n*Math.PI/6)*9,1,1,'#303048');
+ const hand=(a,l,c)=>{for(let n=0;n<=l;n++)R(cx+Math.sin(a)*n,cy-Math.cos(a)*n,2,2,c)};hand(.6+turn*.5,5,'#303048');hand(turn*(Math.PI*4+Math.PI/6),8,'#e03828');
+ // Szövegdoboz kettős kerettel
+ const m=4,y0=h-boxH+1,bw=w-m*2,edge=(d,c)=>{R(m+d+2,y0+d,bw-d*2-4,boxH-5-d*2,c);R(m+d,y0+d+2,bw-d*2,boxH-9-d*2,c)};
+ edge(0,'#303048');edge(1,'#e04848');edge(3,'#303048');edge(4,'#f8f8f8');
+ const full='5 perc múlva…',text=full.slice(0,Math.max(0,Math.floor((t-.8)*16)));let px=17;do g.font='bold '+--px+'px "Courier New",monospace';while(px>9&&g.measureText(full).width>bw-24);g.textAlign='left';g.textBaseline='alphabetic';
+ for(const [a,b,c] of [[1,1,'#b8b8c8'],[0,0,'#303048'],[0,0,'#303048'],[0,0,'#303048']]){g.fillStyle=c;g.fillText(text,m+11+a,y0+22+b)}
+ if(t>1.75&&Math.floor(t*3)%2)for(let n=0;n<4;n++)R(w-m-17+n,y0+boxH-17+n,8-n*2,1,'#e04848');
+ // Sávok: kétfelől összecsukódva jönnek, majd szétnyílnak; a végén újra zárnak.
+ const shut=t<.4?t/.4:t<.75?1-(t-.4)/.35:t>CARD-.35?(t-CARD+.35)/.35:0;
+ if(t<.4)R(0,0,w,h,'#a8e08a');
+ if(shut>0)for(let b=0,n=0;b<h;b+=10,n++)R(n%2?0:w*(1-shut),b,w*shut+1,10,'#101018');
+ ctx.imageSmoothingEnabled=false;ctx.drawImage(pixels,0,0,w*p,h*p);ctx.imageSmoothingEnabled=true
 }
 function loop(ms){
  let dt=Math.min(.05,(ms-(loop.last||ms))*.001);loop.last=ms;
