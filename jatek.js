@@ -53,7 +53,7 @@ function go(next){
  show('lives',ride);show('lanes',ride);show('score',ride);show('easy',intro);show('timeout',false);expired=false;
  pedal.classList.remove('braking');$('task').classList.remove('hit');action.style.background='';
  music.song(ride?'bringa':chase||['enter','gate','escape'].includes(next)?'fogocska':'haza');music.rush(next==='gate'?1.3:1);music.quiet(false);show('call',chase);call.disabled=false;pedal.disabled=false;pedal.textContent=ride?'Tekerés':'Virsli 🌭';
- show('action',!moving&&!['arrival','enter','escape','closing'].includes(next));
+ show('petHand',next==='hello');show('action',!moving&&!['arrival','hello','enter','escape','closing'].includes(next));
  $('bottom').classList.toggle('talking',!intro&&!moving);$('task').classList.toggle('danger',next==='gate');
  show('dialog',!intro&&!moving);dialog.classList.toggle('results',finish);
  const lines={
@@ -69,10 +69,13 @@ function go(next){
  bye:['','Most már itthon vagyunk, Szofikám!','Jó kislány vagy! ♥'],
  done:['Hazaértetek!','Szofi boldog, a kapu zárva. ♥','Újra játszom']
  };
- if(lines[next]){let [speaker,text,label]=lines[next];dialog.innerHTML=(speaker?'<small>'+speaker+'</small>':'')+text;action.textContent=label||''}
+ bubble=bubbles[next]||null;dialog.classList.toggle('bubble',Boolean(bubble));dialog.style.cssText='';
+ if(lines[next]){let [speaker,text,label]=lines[next];
+  if(bubble)fillBubble(text);
+  else dialog.innerHTML=(speaker?'<small>'+speaker+'</small>':'')+text;action.textContent=label||''}
  if(intro)storyTold=false;
  if(ride){
-  if(!storyTold){dialog.innerHTML='<small>A Péksarok előtt</small>Megvan a friss kenyér, süt a nap, Szofi meg biztos már nagyon vár otthon. Irány haza!';show('dialog',true)}
+  if(!storyTold){bubble=bubbles.ride;dialog.classList.add('bubble');fillBubble('Megvan a friss kenyér, és süt a nap! Szofi biztos már nagyon vár otthon. Irány haza!')}
   x=startX;y=startY;dir=1;elapsed=dist=escapes=saves=slow=autoWait=0;
   raceTime=0;started=false;streak=record=mistakes=0;lives=3;hitT=safe=0;snacks=timed?1:2;cars=[];nextCar=1.1;hold=false;lane=offset=0;vertical=false;lookX=lookY=0;bikeX=x;bikeY=y;boundary=0;
   events=hazards();nav=navigation(x,y);warning=null;
@@ -86,7 +89,7 @@ function go(next){
  if(next==='gate'){gateLimit=(timed?2.4:3.6)+Math.min(escapes,3)*.4;gateHud()}
  if(next==='closing'){play(230,.17);play(154,.14,.12)}
  if(next==='talk')tune(660,880);
- if(next==='arrival'){show('dialog',false);music.song(null)}
+ if(next==='arrival')music.song(null);
  if(next==='escape'){escapes++;tune(440,349,294)}
  if(finish){
   const stars=Number(timed&&raceTime<=LIMIT)+Number(record>=8)+Number(lives===3);
@@ -96,11 +99,11 @@ function go(next){
 }
 function interact(){
  wake();if(paused||expired)return;if(stage==='intro')timed=true;
- if(stage==='arrival'&&t<NOTICE+.5)return;
+ if(stage==='arrival'&&t<NOTICE+1.2)return;
  const next={intro:'ride',arrival:'hello',hello:'pet',pet:'chase',gate:'closing',talk:'bye',bye:'done',done:'ride'}[stage];
  if(next){pop();go(next)}
 }
-action.onclick=interact;
+action.onclick=interact;$('petHand').onclick=interact;
 call.onclick=callDog;
 pedal.onclick=()=>stage==='chase'?sausage():toggleRide();
 $('easy').onclick=()=>{wake();pop();timed=false;go('ride')};
@@ -169,8 +172,8 @@ function update(dt){
  else if(stage==='chase')chaseUpdate(dt);
  else if(stage==='arrival'){
   // Odaér, és csak ekkor veszi észre, hogy Szofi kint van.
-  if(t>=NOTICE&&t-dt<NOTICE){show('dialog',true);play(988,.1,0,.11);play(1319,.5,.09,.13);play(659,.5,.09,.07)}
-  if(t>NOTICE+3)go('hello')
+  if(t>=NOTICE&&t-dt<NOTICE){play(988,.1,0,.11);play(1319,.5,.09,.13);play(659,.5,.09,.07)}
+  if(t>NOTICE+4)go('hello')
  }
  else if(stage==='enter'&&t>1.8)go('gate');
  else if(stage==='gate'){
@@ -195,8 +198,8 @@ function hazards(){
   const road=paths[segment],{A,B,len}=road;
   const u=(B[0]-A[0])/len,v=(B[1]-A[1])/len,vert=Math.abs(v)>Math.abs(u);
   for(let [f,type,side=0] of items){
-   const [a,b]=mix(A,B,f),off=side*road.w*.18;
-   all.push({x:a+(vert?off:0),y:b+(vert?0:off),u,v,vert,side,type,road,done:false,cat:0,run:0,dx:0,dy:0})
+   const [a,b]=mix(A,B,f),off=side*road.w*(type==='auto'?.19:vert?.2:.13);
+   all.push({x:a+(vert?off:0),y:b+(vert?0:off),u,v,vert,side,off,type,road,colors:carColors[Math.floor(Math.random()*carColors.length)],done:false,cat:0,run:0,dx:0,dy:0})
   }
  }
  add('bolt-sz',[.61,'gödör',-1]);
@@ -221,7 +224,7 @@ function hazards(){
  add('g1-g2',[.44,'víz',-1]);
  // A következő körben változhat a szabad oldal.
  for(const e of all.slice(3))if(e.side&&Math.random()<.25){
-  const shift=-e.side*e.road.w*.36;e.side*=-1;
+  const shift=-2*e.off;e.side*=-1;e.off*=-1;
   if(e.vert)e.x+=shift;else e.y+=shift
  }
  return all
@@ -274,7 +277,7 @@ function camera(){
  return {z,cx:W*.5-Math.min(W*.25,148*z)*start-lookX*W*.13*(1-start),cy:H*.46-lookY*H*.105}
 }
 function rideHud(){
- if(started&&!storyTold){storyTold=true;show('dialog',false)}
+ if(started&&!storyTold){storyTold=true;bubble=null;dialog.classList.remove('bubble');show('dialog',false)}
  let hint=nav.left<360?'Ki az ott a kapu előtt?':dist<70?'Irány haza!':'Kövesd a sárga utat!';
  if(warning)hint=({auto:'Parkoló autó',víz:'Pocsolya',gödör:'Kátyú',cica:'Cica! Fékezz!',kocsi:'Autó szemből!'})[warning.type];
  if(warning?.side){
@@ -343,6 +346,7 @@ function rideUpdate(dt){
  const offPoint=[x+(vertical?offset:0),y+(vertical?0:offset)];
  const n=nearest(...offPoint);
  if(n.d<n.road.w/2){[bikeX,bikeY]=offPoint}else{bikeX=x;bikeY=y}
+ feet+=((vertical?20:WHEELS)-feet)*Math.min(1,dt*8);
  lookX+=((dir===1?1:dir===3?-1:0)-lookX)*Math.min(1,dt*6);
  lookY+=((dir===0?1:dir===2?-1:0)-lookY)*Math.min(1,dt*6);
  warning=null;let closest=traffic(dt,speed),reach=timed?300:245;if(expired)return;
@@ -361,11 +365,10 @@ function rideUpdate(dt){
   }
   if(ahead<closest&&ahead<(cat?reach*1.1:reach)&&(e.vert===vertical||ahead<95)){warning=e;closest=ahead}
   if(cat)continue;
-  if(ahead<(e.type==='auto'?36:18)){
+  if(ahead<(e.type==='auto'?42:18)){
    // A kerekek helyzete számít, a sávváltásnak a találkozásig be kell fejeződnie.
-   const cross=e.vert?bikeX-e.x:bikeY-e.y;
    e.done=true;
-   if(cross*e.side < -e.road.w*.32)success();
+   if(!touches(e))success();
    else if(safe<=0){crash(e);if(expired)return}
    if(warning===e)warning=null;
   }
@@ -422,21 +425,28 @@ function driveCar(c,dt){
   c.from=here
  }
  c.w=nearest(...c.at).road.w;c.vert=Math.abs(c.v)>Math.abs(c.u);
- const k=(parked&&!waits?-c.k:c.k)*c.w*.25;c.tx=-c.v*k;c.ty=c.u*k;
+ const k=c.k*c.w*(parked&&!waits?-.3:.14);c.tx=-c.v*k;c.ty=c.u*k;
  const f=Math.min(1,dt*7);c.ox+=(c.tx-c.ox)*f;c.oy+=(c.ty-c.oy)*f;
  c.x=c.at[0]+c.ox;c.y=c.at[1]+c.oy;c.side=Math.sign(c.vert?c.ox:c.oy)
+}
+// Csak az számít, hol érnek földet a kerekek: ha a fej lóg bele valamibe, az nem találat.
+const WHEELS=4;
+let feet=WHEELS;
+const reachOf={gödör:[24,41],víz:[24,41],auto:[22,31],kocsi:[22,31]};
+function touches(e){
+ return e.vert?Math.abs(bikeX-e.x)<reachOf[e.type][1]:Math.abs(bikeY+WHEELS-e.y-(e.type==='auto'||e.type==='kocsi'?4:0))<reachOf[e.type][0]
 }
 function traffic(dt,speed){
  let closest=Infinity;
  if(started){nextCar-=dt;if(nextCar<=0)nextCar=spawnCar(speed)?(timed?1.9+Math.random()*1.1:3.4+Math.random()*1.6):.2}
  for(const c of cars){
   driveCar(c,dt);
-  const rx=c.x-bikeX,ry=c.y-bikeY,d=Math.hypot(c.x-x,c.y-y);
+  const d=Math.hypot(c.x-x,c.y-y);
   // Pozitív, amíg a kocsi még felém tart.
   c.ahead=-((c.x-x)*c.u+(c.y-y)*c.v);c.same=c.vert===vertical&&Math.abs((c.at[1]-y)*c.u-(c.at[0]-x)*c.v)<c.w*.6;
   if(c.done)continue;
   c.near=Math.min(c.near,d);
-  if(Math.abs(rx*c.u+ry*c.v)<42&&Math.abs(ry*c.u-rx*c.v)<c.w*.36){
+  if(Math.abs(c.vert?c.y-bikeY:c.x-bikeX)<42&&touches(c)){
    if(safe<=0){crash(c);if(expired)return closest}
    c.done=true;continue
   }
@@ -607,6 +617,13 @@ function badge(a,b,label){
  ctx.textAlign='center';ctx.fillStyle='#fff5cf';ctx.fillText(label,a,b+5)
 }
 
+function streetSign({a,b,w,name,vert,side,x,y}){
+ ctx.beginPath();ctx.roundRect(a,b,w,27,6);
+ if(vert){const e=side>0?a+1:a+w-1;ctx.moveTo(e,y-7);ctx.lineTo(x,y);ctx.lineTo(e,y+7)}
+ else{const e=side>0?b+1:b+26;ctx.moveTo(x-7,e);ctx.lineTo(x,y);ctx.lineTo(x+7,e)}
+ ctx.lineJoin='round';ctx.strokeStyle='#182d4d';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();ctx.fillStyle='#2460a7';ctx.fill();
+ ctx.font='800 14px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(name,a+w/2,b+18.5,w-12)
+}
 // Figyelmeztető tábla, a hegye közvetlenül a tárgy fölött van.
 function alertSign(a,b,label){
  ctx.save();ctx.translate(a,b-3-Math.abs(Math.sin(time*9))*4);ctx.font='900 '+(label==='!'?25:17)+'px system-ui';
@@ -622,13 +639,14 @@ function arrow(a,b,angle,k=1){
 }
 function renderEvent(e){
  if(e.done&&e.type==='cica')return;
- let signX=e.x,signY=e.y-({auto:43,kocsi:e.vert?42:45}[e.type]||20);
+ let signX=e.x,signY=e.y-26;
  ctx.save();ctx.translate(e.x,e.y);
  const oval=(x,y,w,h,c)=>{ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,7);ctx.fillStyle=c;ctx.fill()};
- if(e.type==='kocsi'){
-  const dirX=e.u,dirY=e.v,[body,roof,shine,dark]=e.colors;
+ if(e.type==='kocsi'||e.type==='auto'){
+  // A parkoló autó a menetirány szerinti oldalon áll, lámpa és menetszél nélkül.
+  const parked=e.type==='auto',dirX=parked?e.vert?0:e.side:e.u,dirY=parked?e.vert?-e.side:0:e.v,[body,roof,shine,dark]=e.colors;
   const r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
-  const lamp=(x,y)=>{oval(x,y,11,10,'#ffec7080');oval(x,y,6,5,'#fff8bc')};
+  const lamp=(x,y)=>{if(!parked)oval(x,y,11,10,'#ffec7080');oval(x,y,6,5,parked?'#d9d6c4':'#fff8bc')};
   if(e.vert){
    ctx.scale(1,dirY<0?1:-1);
    oval(0,0,29,44,'#1c202c55');
@@ -638,7 +656,7 @@ function renderEvent(e){
    r(-20,-37,40,3,dark);lamp(-14,-36);lamp(14,-36)
   }else{
    if(dirX>0)ctx.scale(-1,1);
-   for(let i=0;i<3;i++)r(38+i*6,-15+i*8,16,2,'#fff3c780');
+   if(!parked)for(let i=0;i<3;i++)r(38+i*6,-15+i*8,16,2,'#fff3c780');
    oval(0,5,50,12,'#2c243a55');
    r(-48,-24,95,32,'#52232f');r(-27,-43,58,27,'#52232f');
    r(-45,-21,90,25,body);r(-24,-40,53,24,roof);
@@ -647,8 +665,6 @@ function renderEvent(e){
    for(let i of [-28,27]){oval(i,4,11,12,'#262531');oval(i,4,6,6,'#acacac');oval(i,4,3,3,'#585664')}
    lamp(-44,-13)
   }
- }else if(e.type==='auto'){
-  sprite(atlas,[957,982,321,222],0,18,59);
  }else if(e.type==='cica'){
   const phase=e.cat/1.55,p=94-186*phase;
   signX-=e.v*p;signY+=e.u*p-16;ctx.translate(-e.v*p,e.u*p);if(e.v===0&&e.u>0)ctx.scale(-1,1);
@@ -660,14 +676,14 @@ function renderEvent(e){
   oval(14,-17,12,11,'#673528');oval(14,-17,10,9,'#f89d4c');oval(14,-13,6,4,'#ffe7c0');
   for(let i of [10,18])oval(i,-18,1.7,2.4,'#223033')
  }else{
-  const wet=e.type==='víz';
+  const wet=e.type==='víz';ctx.scale(e.vert?1.2:1.3,e.vert?1.2:1.3);
   oval(0,2,32,19,wet?'#ecdeb0':'#ccb589');oval(0,0,31,18,wet?'#477fa2':'#654f40');
   oval(-2,1,25,14,wet?'#74c5da':'#403536');oval(19,5,13,9,wet?'#74c5da':'#403536');
   ctx.fillStyle=wet?'#e1fcff':'#8c7460';ctx.fillRect(-18,-5,18,3);ctx.fillRect(6,5,13,3);
   if(!wet){oval(-13,10,5,3,'#937662');oval(2,-13,4,3,'#b29270')}
  }
  ctx.restore();
- if(e===warning)alertSign(signX,signY,e.type==='cica'?'FÉK!':'!')
+ if(e===warning&&e.type==='cica')alertSign(signX,signY,'FÉK!')
 }
 function roadScene(){
  const {z,cx,cy}=camera();
@@ -679,7 +695,8 @@ function roadScene(){
   ctx.fillStyle='#805e37';ctx.beginPath();ctx.arc(u,v,5,0,7);ctx.fill();
   ctx.fillStyle='#ffdf67';ctx.beginPath();ctx.arc(u,v,3.8,0,7);ctx.fill()
  }
- for(let [a,b,name] of labels)if(Math.abs(a-x)*z<W&&Math.abs(b-y)*z<H)badge(a,b,name);
+ for(const s of signs)if(Math.abs(s.x-x)*z<W&&Math.abs(s.y-y)*z<H)streetSign(s);
+ for(let [a,b,name] of places)if(Math.abs(a-x)*z<W&&Math.abs(b-y)*z<H)badge(a,b,name);
  for(let e of events)if(Math.abs(e.x-x)*z<W&&Math.abs(e.y-y)*z<H)renderEvent(e);
  for(let c of [...cars].sort((a,b)=>a.y-b.y))if(Math.abs(c.x-x)*z<W&&Math.abs(c.y-y)*z<H)renderEvent(c);
  actor(6,homeX+52+Math.sin(time*2)*23,homeY+18,51+Math.sin(time*6)*2,Math.cos(time*2)>0);
@@ -694,7 +711,8 @@ function roadScene(){
    ctx.beginPath();ctx.ellipse(x+u*f,y+v*f,vertical?15:35,vertical?27:13,0,0,7);ctx.fill()
   }
  }
- bike(bikeX,bikeY+20+(slow>0?Math.sin(time*38)*5:0),81,dir,dist);ctx.restore();
+ bike(bikeX,bikeY+feet+(slow>0?Math.sin(time*38)*5:0),81,dir,dist);ctx.restore();
+ if(bubble)drawBubble(cx+(bikeX-x)*z,cy+(bikeY+feet-81-y)*z-12);
  // A még nem látszó, felém tartó kocsit a kép széle jelzi.
  for(const c of cars){
   const u=cx+(c.x-x)*z,v=cy+(c.y-y)*z;
@@ -733,6 +751,41 @@ function gateTimer(){
  ctx.strokeStyle=color;ctx.beginPath();ctx.arc(a,b,r*.9,-Math.PI/2,-Math.PI/2+Math.PI*2*f);ctx.stroke();
  ctx.fillStyle=color;ctx.textAlign='center';ctx.font='900 '+r*.72+'px system-ui';ctx.fillText(left.toFixed(1).replace('.',','),a,b+r*.2);
  ctx.font='800 '+r*.22+'px system-ui';ctx.fillStyle='#fff6d7';ctx.fillText('mp',a,b+r*.5);ctx.restore()
+}
+// Szövegbuborék a beszélő feje fölött; x és y a jelenet koordinátáiban a fej teteje.
+let bubble=null,said=-1;
+function fillBubble(text){
+ said=-1;show('dialog',false);dialog.classList.remove('full');
+ dialog.innerHTML=(bubble.name?'<small>'+bubble.name+'</small>':'')+'<span id="said"></span><span id="unsaid">'+text+'</span>'+(bubble.next?'<i id="more"></i>':'')
+}
+const bubbles={
+ ride:{wait:2},arrival:{x:632,y:556,wait:NOTICE+.8,next:true},hello:{x:632,y:556},
+ pet:{x:800,y:686,name:'Szofi',dog:true,next:true,avoid:[765,596]},
+ escape:{x:727,y:382},bye:{x:727,y:382,next:true}
+};
+function placeBubble(left,top,z){
+ const px=left+822*z,py=top+684*z,hand=$('petHand');
+ let limit=Infinity;
+ if(stage==='hello'){hand.style.left=px+'px';hand.style.top=py+'px';limit=py-hand.offsetHeight-8}
+ if(bubble)drawBubble(left+bubble.x*z,top+bubble.y*z-14,w=>{
+  const raised=bubble.avoid&&left+bubble.x*z-w*.24<left+bubble.avoid[0]*z?top+bubble.avoid[1]*z-14:Infinity;
+  return Math.min(raised,left+bubble.x*z+w*.38>px-40?limit:Infinity)
+ })
+}
+function drawBubble(hx,by,limit=()=>Infinity){
+ const begin=bubble.wait||.1;show('dialog',t>=begin);if(t<begin)return;
+ const total=$('said').textContent.length+$('unsaid').textContent.length;
+ const n=clamp(Math.floor((t-begin)*38),0,total);
+ if(n!==said){
+  const text=$('said').textContent+$('unsaid').textContent;
+  if(n>said&&n%3===1&&n<total)play(bubble.dog?250+Math.random()*70:590+Math.random()*130,.05,0,.035);
+  $('said').textContent=text.slice(0,n);$('unsaid').textContent=text.slice(n);said=n;dialog.classList.toggle('full',n===total)
+ }
+ const w=dialog.offsetWidth,bh=dialog.offsetHeight;
+ const bx=clamp(hx-w*(bubble.dog||stage==='ride'?.24:.62),10,W-w-10);
+ by=Math.min(by,limit(w));
+ dialog.style.left=bx+'px';dialog.style.top=Math.max(bh+10,by)-bh+'px';
+ dialog.style.setProperty('--tail',clamp(hx-bx,30,w-30)+'px')
 }
 function homeScene(){
  const intro=stage==='intro',done=stage==='done',wide=W/H>1.48;
@@ -773,7 +826,7 @@ function homeScene(){
   if(stage==='pet')actor(4,689,852,248);
   else if(!inside&&stage!=='enter'&&stage!=='escape')actor(3,stage==='arrival'?478+147*Math.min(1,t/1.1):625,866,302+bob*.45);
   if(!inside&&stage!=='enter'&&stage!=='escape')actor(stage==='pet'?8:6,stage==='pet'?845:875,874,185+bob);
-  if(stage==='arrival'&&t>NOTICE){
+  if(stage==='arrival'&&t>NOTICE&&t<NOTICE+.8){
    const f=Math.min(1,(t-NOTICE)/.22);
    ctx.save();ctx.translate(625,556);ctx.scale(f*(1+.45*Math.sin(f*Math.PI))*2.5,f*(1+.45*Math.sin(f*Math.PI))*2.5);alertSign(0,0,'!');ctx.restore()
   }
@@ -789,6 +842,7 @@ function homeScene(){
   let grad=ctx.createLinearGradient(0,base-48,0,H);grad.addColorStop(0,'#36512b00');grad.addColorStop(48/(H-base+48),'#36512b');grad.addColorStop(1,'#132d27');
   ctx.fillStyle=grad;ctx.fillRect(0,base-48,W,H-base+48)
  }
+ placeBubble(left,offsetY,z);
  if(stage==='gate')gateTimer()
 }
 function loop(ms){

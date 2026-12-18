@@ -63,13 +63,7 @@ function along(route,s){
  }return route.at(-1)
 }
 const [startX,startY]=nodes.bolt,[homeX,homeY]=nodes.haza;
-const labels=[
- [102,10,'Köztársaság u.'],[27,92,'Mindszenti út'],[145,54,'Szabadságharcos u.'],
- [233,56,'Alkotmány u.'],[334,61,'Kertész hotel'],[382,15,'Bem József u.'],
- [556,18,'Klapka u.'],[668,64,'Galamb u.'],[78,237,'Puskin u.'],[324,299,'Játszótér'],
- [569,407,'Muskátli u.'],[310,491,'Arany János u.'],[504,492,'Klapka u.'],
- [386,350,'Bem József u.'],[207,285,'Alkotmány u.'],[129,486,'Szabadságharcos u.']
-].map(([x,y,name])=>[...point(x,y),name]);
+const places=[[334,61,'Kertész hotel'],[325,288,'Játszótér']].map(([x,y,name])=>[...point(x,y),name]);
 // Utcakép a pályahatáron túl. Ezek a szakaszok nem részei a navigációs gráfnak.
 const backdrop=[],exits=[];
 function beyond(w,dirt,points,limit=false){
@@ -96,6 +90,34 @@ beyond(86,true,[[841,48],[840,332]]);
 beyond(90,false,[[51,602],[230,604],[275,603],[282,595],[280,511]]);
 beyond(90,false,[[230,604],[229,800]]);
 const scenery=[...streets,...backdrop],padX=1170,padY=1020,worldWidth=6440,worldHeight=5460;
+// Utcatáblák: a saját utcájuk szélén, a sarok közelében, úgy, hogy egyetlen utat se takarjanak.
+const signs=[];
+function placeSigns(){
+ const high=27,tip=11;
+ const blocked=(a,b,w)=>{
+  if(a<startX+365&&a+w>startX+55&&b<startY+300&&b+high>startY+60)return true;
+  if(a<homeX+345&&a+w>homeX+80&&b<homeY+240&&b+high>homeY-90)return true;
+  if(signs.some(s=>a<s.a+s.w+14&&a+w+14>s.a&&b<s.b+high+14&&b+high+14>s.b))return true;
+  for(let i=0;i<=w;i+=Math.min(14,w))for(const j of [0,high/2,high]){const n=nearest(a+i,b+j,scenery);if(n.d<n.road.w/2+5)return true}
+  return false
+ };
+ for(const r of streets){
+  if(r.name.startsWith('Játszótér')||r.len<240)continue;
+  const name=r.name.replace(' utca',' u.'),w=Math.round(name.length*8.4+24),vert=Math.abs(r.B[1]-r.A[1])>Math.abs(r.B[0]-r.A[0]);
+  const found=[];
+  for(let d=20;d<r.len;d+=10)for(const side of vert?[1,-1]:[-1,1]){
+   const [x,y]=mix(r.A,r.B,d/r.len),edge=r.w/2;
+   const a=vert?(side>0?x+edge+tip:x-edge-tip-w):x-w/2,b=vert?y-high/2:side>0?y+edge+tip:y-edge-tip-high;
+   if(!blocked(a,b,w))found.push({a,b,w,name,vert,side,road:r,x:vert?x+side*edge:x,y:vert?y:y+side*edge,cost:Math.min(d,r.len-d)+(side===(vert?1:-1)?0:70),end:d<r.len/2})
+  }
+  found.sort((p,o)=>p.cost-o.cost);
+  const first=found[0];if(!first)continue;
+  signs.push(first);
+  const other=r.len>1000&&found.find(f=>f.end!==first.end&&!blocked(f.a,f.b,f.w));
+  if(other)signs.push(other)
+ }
+}
+placeSigns();
 function buildMap(atlas){
  const m=document.createElement('canvas');m.width=4080;m.height=3430;
  const g=m.getContext('2d'); g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
