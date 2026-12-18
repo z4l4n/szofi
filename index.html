@@ -158,6 +158,8 @@ h1 b{display:block;color:#ffd256;font-size:1.2em}
 #gateLock .down{width:clamp(38px,3.6vw,56px)}
 @keyframes hop{0%,100%{transform:translateY(0) scale(1.1,.9)}18%{transform:translateY(0) scale(1.1,.88)}50%{transform:translateY(-15px) rotate(-7deg) scale(.96,1.07)}75%{transform:translateY(-4px) rotate(6deg)}}
 @media(max-height:510px){#gateLock svg{width:56px}#gateLock .down{width:28px}}
+#lanes button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#lanes .can:not(.selected){background:linear-gradient(to top,#63e4ab var(--grip,0%),#fff var(--grip,0%))}
 </style></head>
 <body><main id="game"><canvas id="screen" aria-label="Biciklizz haza Szofihoz!"></canvas>
 <div id="shade"></div><div id="title"><h1>Kutya<b>kalamajka</b></h1></div>
@@ -172,4 +174,4 @@ h1 b{display:block;color:#ffd256;font-size:1.2em}
 <button class="gold" disabled id="action">Betöltés…</button><button hidden id="easy">Gyakorlás · óra nélkül</button></div>
 <div id="fullTip" class="panel" hidden>iPhone-on a böngésző nem enged teljes képernyőt. Megosztás gomb → „Főképernyőhöz adás”, és onnan indítva teljes képernyős.</div>
 <div id="timeout" hidden><div class="panel"><small id="modeTitle">Időfutam</small><span id="reason"></span><span id="advice"></span><button class="gold" id="retry">Újra a bolttól</button><button id="practice">Folytatás időkorlát nélkül</button></div></div><div id="pauseBox" hidden><div class="panel">Pihenő<div id="guide"></div><button id="resume" class="gold">Folytatás</button><button id="restart">Elölről</button></div></div>
-</main><script src="terkep.js?v=13"></script><script src="zene.js?v=13"></script><script src="jatek.js?v=13"></script></body></html>
+</main><script src="terkep.js?v=14"></script><script src="zene.js?v=14"></script><script src="jatek.js?v=14"></script></body></html>

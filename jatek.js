@@ -43,7 +43,7 @@ $('full').onclick=()=>{
 };
 $('fullTip').onclick=()=>{$('fullTip').hidden=true};
 const show=(id,b)=>$(id).hidden=!b;
-function release(){joy=[0,0];stick=null;hold=false;keys.clear();knob.style.transform='';pedal.classList.remove('held')}
+function release(){grip=null;joy=[0,0];stick=null;hold=false;keys.clear();knob.style.transform='';pedal.classList.remove('held')}
 function pause(on){if(['load','intro','done'].includes(stage)||expired)return;$('guide').textContent=stage==='ride'?'A bicaj magától megy. A nyíl akadály előtt sávot vált, a sarkoknál kanyarodik. Ha nem nyomsz semmit, a sárga úton megy haza. A mellékutcákban több az akadály, de szívet (+1 élet) és órát (+3 mp) lehet szedni, a kis térkép mutatja őket. Fék: szóköz vagy a Fék gomb, a cica után magától továbbindul. Időfutamban a három csillag: hazaérsz időben, megmarad mindhárom szíved, és felszedsz legalább két kincset!':stage==='chase'?'Sétálj a karral, a nyilakkal vagy koppintással. Állj Szofi mögé a mozgó körbe, de ne menj túl közel hozzá, mert elszalad! Amikor a kör zöldre vált, gyorsan nyomd meg a Terelés gombot vagy az E-t, és Szofi a kapu felé indul! A virsli egy pillanatra megállítja Szofit, de kevés van belőle.':'A sárga gombbal vagy a szóközzel folytathatod.';paused=on;music.quiet(on);show('pauseBox',on);release()}
 $('pause').onclick=()=>{pop();pause(true)};$('resume').onclick=()=>{pop();pause(false)};$('restart').onclick=()=>{pop();pause(false);go('intro')};
 addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden){pause(true);audio?.suspend()}else audio?.resume()})
@@ -88,7 +88,7 @@ function go(next){
   if(!storyTold){bubble=bubbles.ride;dialog.classList.add('bubble');fillBubble('Kenyér megvan, irány haza! Szofi biztos már az ajtóban ül.')}
   x=startX;y=startY;dir=1;elapsed=dist=escapes=saves=slow=autoWait=0;
   raceTime=0;started=false;streak=record=mistakes=0;lives=3;hitT=safe=0;snacks=timed?1:2;cars=[];nextCar=1.1;hold=false;lane=offset=0;vertical=false;lookX=lookY=0;bikeX=x;bikeY=y;
-  leg={a:'bolt',b:'sz',s:0};turn=null;events=hazards();treats=placeTreats();nav=navigate(leg,turn);warning=null;
+  leg={a:'bolt',b:'sz',s:0};turn=grip=null;events=hazards();treats=placeTreats();nav=navigate(leg,turn);warning=null;
   rideHud();heartIntro()
  }
  if(chase){
@@ -119,7 +119,8 @@ pedal.onclick=()=>stage==='chase'?sausage():toggleRide();
 $('easy').onclick=()=>{wake();pop();timed=false;go('ride')};
 $('retry').onclick=()=>{pop();go('ride')};
 $('practice').onclick=()=>{pop();if(lives===0){if(!timed){go('intro');return}timed=false;go('ride');return}timed=false;expired=false;music.quiet(false);show('timeout',false);hold=true;rideHud()};
-for(let d=0;d<4;d++)$('d'+d).onpointerdown=e=>{e.preventDefault();wake();press(d)};
+for(let d=0;d<4;d++)$('d'+d).onpointerdown=e=>{e.preventDefault();wake();press(d,e.pointerId)};
+for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>letGo(e.pointerId));
 function bindHold(el,down,move,up){
  el.addEventListener('pointerdown',e=>{if(paused||expired||(stage!=='ride'&&(stage!=='chase'||el===pedal)))return;e.preventDefault();el.setPointerCapture(e.pointerId);down(e)});
  el.addEventListener('pointermove',e=>{if(el.hasPointerCapture(e.pointerId))move(e)});
@@ -132,7 +133,7 @@ function steer(e){
 bindHold(pad,e=>{stick=e.pointerId;steer(e)},steer,()=>{stick=null;joy=[0,0];knob.style.transform=''})
 
 function touchWalk(e){
- if(stage==='ride'){const {cx,cy}=camera(),a=e.clientX-cx,b=e.clientY-cy;if(e.type==='pointerdown')press(Math.abs(a)>Math.abs(b)?(a>0?1:3):(b>0?0:2));return}
+ if(stage==='ride'){const {cx,cy}=camera(),a=e.clientX-cx,b=e.clientY-cy;if(e.type==='pointerdown')press(Math.abs(a)>Math.abs(b)?(a>0?1:3):(b>0?0:2),e.pointerId);return}
  if(!walkTransform)return;
  const {z,ox,oy}=walkTransform;
  let u=(e.clientX-ox)/z,v=(e.clientY-oy)/z;
@@ -149,7 +150,7 @@ addEventListener('keydown',e=>{
  if(stage==='ride'){
   if(expired){if(e.code==='Enter')$('retry').click();return}
   if(['Space','Enter'].includes(e.code))toggleRide();
-  else press({ArrowDown:0,KeyS:0,ArrowRight:1,KeyD:1,ArrowUp:2,KeyW:2,ArrowLeft:3,KeyA:3}[e.code]);
+  else press({ArrowDown:0,KeyS:0,ArrowRight:1,KeyD:1,ArrowUp:2,KeyW:2,ArrowLeft:3,KeyA:3}[e.code],e.code);
   return
  }
  if(stage==='chase'&&e.code==='KeyE'){callDog();return}
@@ -157,7 +158,7 @@ addEventListener('keydown',e=>{
  if(stage!=='ride'&&['Enter','Space','KeyE'].includes(e.code)){interact();return}
  keys.add(e.code)
 })
-addEventListener('keyup',e=>keys.delete(e.code))
+addEventListener('keyup',e=>{keys.delete(e.code);letGo(e.code)})
 function direction(){
  const key=(a,b)=>+(keys.has(a)||keys.has(b));
  const a=key('ArrowRight','KeyD')-key('ArrowLeft','KeyA')+joy[0],b=key('ArrowDown','KeyS')-key('ArrowUp','KeyW')+joy[1];
@@ -279,15 +280,34 @@ function turnOptions(){
  return on.map(id=>({id,d:heading(leg.b,id)}))
 }
 // Egyetlen irányítás billentyűvel, gombbal és koppintással: 0 le, 1 jobbra, 2 fel, 3 balra.
-function press(d){
+// A rövid nyomás csak kikerül. Az útvonalról letérni nyomva tartva lehet, vissza elég egy koppintás.
+const HOLD=.3;
+let grip=null,tip={left:3,until:0,d:0};
+function press(d,id){
  if(stage!=='ride'||paused||expired)return;
- const side=vertical?(d===3?-1:d===1?1:0):(d===2?-1:d===0?1:0),options=turnOptions(),way=options.find(o=>o.d===d),before=nav.ids[1];
- if(way){turn=way.id;play(880,.09,0,.05)}else if(side&&options.length)turn=null;
+ const side=vertical?(d===3?-1:d===1?1:0):(d===2?-1:d===0?1:0),options=turnOptions(),way=options.find(o=>o.d===d);
+ grip=null;
+ if(way&&way.id!==nav.ids[1]&&way.id!==bestWay(leg.a,leg.b))grip={d,id,time:0};
+ else if(options.length&&turn&&way?.id!==turn)choose(null);
  if(side)steerLane(side);else{if(!started)started=hold=true;pop()}
- nav=navigate(leg,turn);
+ rideHud()
+}
+function letGo(id){
+ if(!grip||grip.id!==id)return;
+ if(tip.left>0&&stage==='ride'){tip.left--;tip.d=grip.d;tip.until=time+1.3}
+ grip=null
+}
+function holdTurn(dt){
+ if(!grip)return;
+ const way=turnOptions().find(o=>o.d===grip.d);
+ if(!way){grip=null;return}
+ if((grip.time+=dt)>=HOLD){grip=null;tip.left=tip.until=0;choose(way.id)}
+}
+function choose(id){
+ const before=nav.ids[1];
+ turn=id;play(880,.09,0,.05);nav=navigate(leg,turn);
  // Az új útvonalon még nem látszó kocsi ne a sarok mögül érkezzen.
  if(nav.ids[1]!==before){const {z,cx,cy}=camera();cars=cars.filter(c=>Math.abs(cx+(c.x-x)*z-W/2)<W/2+40&&Math.abs(cy+(c.y-y)*z-H/2)<H/2+40);nextCar=Math.max(nextCar,1.2)}
- rideHud()
 }
 function toggleRide(){
  if(stage!=='ride'||paused||expired)return;
@@ -350,12 +370,12 @@ function rideHud(){
  for(let d=0;d<4;d++){
   const el=$('d'+d),side=vertical?(d===3?-1:d===1?1:0):(d===2?-1:d===0?1:0),can=options.find(o=>o.d===d);
   el.classList.toggle('selected',can?nav.ids[1]===can.id:Boolean(side)&&lane===side&&!options.length);
-  el.classList.toggle('can',Boolean(can));el.classList.toggle('off',!side&&!can)
+  el.classList.toggle('can',Boolean(can));el.style.setProperty('--grip',(grip?.d===d?Math.min(1,grip.time/HOLD)*100:0)+'%');el.classList.toggle('off',!side&&!can)
  }
  // Cica jön: a Fék gomb villog, amíg meg nem nyomod.
  const alarm=hold&&events.some(e=>e.type==='cica'&&e.cat&&!e.done&&Math.hypot(e.x-x,e.y-y)<380);
  pedal.classList.toggle('braking',hold);pedal.classList.toggle('alarm',alarm);pedal.textContent=alarm?'FÉK!':hold?'Fék':'Tekerés';
- help.textContent=started?'':isPhone()?'Nyomj meg egy nyilat, és indulsz! A bicaj magától megy, te kormányzol. A cicánál fékezz!':'Nyomj meg egy nyilat, és indulsz! A bicaj magától megy, te kormányzol. Szóköz: fék a cicánál.'
+ help.textContent=started?'':isPhone()?'Nyomj meg egy nyilat, és indulsz! Koppintás: kikerülés. Nyomva tartva: kanyar a fehér nyílnál. A cicánál fékezz!':'Nyomj meg egy nyilat, és indulsz! Rövid nyomás: kikerülés. Nyomva tartva: kanyar a fehér nyílnál. Szóköz: fék a cicánál.'
 }
 
 function rideUpdate(dt){
@@ -369,10 +389,10 @@ function rideUpdate(dt){
  const speed=timed?tuning.speed+Math.min(streak,8)*tuning.boost:tuning.easySpeed;
  if(hold&&autoWait<=0){
   leg.s+=dt*(slow>0?speed*.53:speed);
-  for(let len;leg.b!=='haza'&&leg.s>=(len=roadOf(leg.a,leg.b).len);){leg={a:leg.b,b:turn||bestWay(leg.a,leg.b),s:leg.s-len};turn=null}
+  for(let len;leg.b!=='haza'&&leg.s>=(len=roadOf(leg.a,leg.b).len);){leg={a:leg.b,b:turn||bestWay(leg.a,leg.b),s:leg.s-len};turn=grip=null}
   leg.s=Math.min(leg.s,roadOf(leg.a,leg.b).len)
  }
- nav=navigate(leg,turn);[x,y]=nav.route[0];
+ nav=navigate(leg,turn);holdTurn(dt);[x,y]=nav.route[0];
  const moved=Math.hypot(x-ox,y-oy);dist+=moved;
  if(moved>.06){
   dir=Math.abs(x-ox)>Math.abs(y-oy)?(x>ox?1:3):(y>oy?0:2);
@@ -735,12 +755,21 @@ function treat(type,a,b,k=1){
 // A sarkon minden választható irány kap egy nyilat, és a jel is látszik, ha arra van mit felszedni.
 function drawTurns(){
  const [a,b]=nodes[leg.b];
- for(const {id,d} of turnOptions()){
+ // Akadály mellett nem lehet letérni, de az útvonal nyila akkor is mutatja, merre fordul a bicaj.
+ let list=turnOptions();
+ if(!list.length&&nav.road.len-leg.s<TURN+90&&nav.ids[1]&&ways(leg.a,leg.b).length>1)list=[{id:nav.ids[1],d:heading(leg.b,nav.ids[1])}];
+ for(const {id,d} of list){
   const u=d===1?1:d===3?-1:0,v=d===0?1:d===2?-1:0,chosen=nav.ids[1]===id,r=78+(chosen?Math.abs(Math.sin(time*6))*9:0);
   arrow(a+u*r,b+v*r,Math.atan2(v,u),chosen?1.9:1.35,chosen?(turn?'#63e4ab':'#ffdc59'):'#ffffff');
+  if(grip?.d===d){ctx.beginPath();ctx.arc(a+u*r,b+v*r,36,-Math.PI/2,-Math.PI/2+Math.min(1,grip.time/HOLD)*Math.PI*2);ctx.lineWidth=9;ctx.lineCap='round';ctx.strokeStyle='#63e4ab';ctx.stroke()}
   let from=leg.b,to=id,found=null;
   for(let i=0;i<5&&!found;i++){found=treats.find(e=>!e.done&&e.road===roadOf(from,to));if(junction(to)||to==='haza')break;const n=bestWay(from,to);from=to;to=n}
   if(found)treat(found.type,a+u*(r+48),b+v*(r+48),.95)
+ }
+ if(time<tip.until){
+  const {z,cx}=camera(),u=tip.d===1?1:tip.d===3?-1:0,v=tip.d===0?1:tip.d===2?-1:0;
+  ctx.font='900 23px system-ui';ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=7;ctx.strokeStyle='#2a2338';ctx.fillStyle='#fff8d8';
+  for(const k of ['strokeText','fillText'])ctx[k]('Kanyarhoz tartsd!',clamp(a+u*78,x-cx/z+112,x+(W-cx)/z-112),b+v*78-(v>0?-54:46))
  }
 }
 function renderEvent(e){
